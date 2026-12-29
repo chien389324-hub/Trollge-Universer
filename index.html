@@ -1,0 +1,2337 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Trollge Universe Incident: 1v1 PvP Arena 3D</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #040407;
+      --panel: rgba(11, 11, 16, 0.94);
+      --border: rgba(255, 255, 255, 0.14);
+      --crimson: #e11d48;
+      --crimson-glow: rgba(225, 29, 72, 0.45);
+      --text-main: #f4f4f5;
+      --text-dim: #a1a1aa;
+      --gold: #facc15;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body, html {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
+    }
+
+    .overlay {
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, rgba(16, 8, 14, 0.88) 0%, rgba(3, 3, 6, 0.98) 100%);
+      backdrop-filter: blur(8px);
+      padding: 16px;
+    }
+    .hidden { display: none !important; }
+
+    /* Device Picker Modal */
+    .device-modal {
+      width: min(560px, 95vw); text-align: center;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 26px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.85);
+    }
+    .device-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px;
+    }
+    .device-choice {
+      background: rgba(255,255,255,0.03); border: 2px solid var(--border);
+      border-radius: 14px; padding: 20px 14px; cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .device-choice:hover {
+      border-color: var(--crimson); background: rgba(225, 29, 72, 0.14);
+      transform: translateY(-2px);
+    }
+    .device-icon { font-size: 2.5rem; margin-bottom: 8px; }
+    .device-name { font-size: 1.08rem; font-weight: 800; margin-bottom: 4px; }
+    .device-desc { font-size: 0.78rem; color: var(--text-dim); line-height: 1.4; }
+
+    /* Main Menu */
+    .menu-container {
+      width: min(1240px, 98vw);
+      max-height: 94vh;
+      display: grid;
+      grid-template-columns: 365px 1fr;
+      gap: 16px;
+      overflow: hidden;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+      display: flex; flex-direction: column;
+    }
+    .top-utility-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;
+    }
+    .mini-pill-btn {
+      background: #181822; color: #e4e4e7; border: 1px solid var(--border);
+      border-radius: 8px; padding: 5px 10px; font-size: 0.75rem; font-weight: 700;
+      cursor: pointer; transition: 0.15s;
+    }
+    .mini-pill-btn:hover { border-color: var(--crimson); color: #fff; }
+
+    .game-title {
+      font-size: 1.48rem; font-weight: 900; letter-spacing: 0.8px;
+      text-transform: uppercase; margin: 0 0 3px 0;
+      background: linear-gradient(90deg, #fff, #e11d48);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .subtitle { font-size: 0.8rem; color: var(--text-dim); margin-bottom: 10px; }
+
+    .section-label {
+      font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1.4px;
+      color: var(--crimson); font-weight: 700; margin: 10px 0 7px;
+    }
+
+    .mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .btn {
+      background: #181822; color: var(--text-main);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 10px; font-weight: 700; font-size: 0.82rem;
+      cursor: pointer; transition: all 0.15s ease; text-align: center;
+    }
+    .btn:hover { background: #242433; border-color: rgba(255,255,255,0.3); }
+    .btn.active {
+      background: rgba(225, 29, 72, 0.22); border-color: var(--crimson);
+      box-shadow: 0 0 14px var(--crimson-glow);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #e11d48, #9f1239);
+      border: none; font-size: 0.94rem; padding: 12px;
+      box-shadow: 0 6px 20px var(--crimson-glow);
+    }
+    .btn-primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    .input-row { display: flex; gap: 8px; margin-top: 6px; }
+    input[type="text"], select {
+      width: 100%; background: #0c0c12; color: #fff;
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 11px; font-size: 0.88rem; outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--crimson); }
+
+    .room-box {
+      background: rgba(0,0,0,0.45); border: 1px dashed rgba(255,255,255,0.22);
+      border-radius: 10px; padding: 11px; margin-top: 8px;
+    }
+    .room-id-big {
+      font-size: 1.75rem; font-weight: 900; letter-spacing: 6px; color: #fff;
+      text-shadow: 0 0 12px rgba(255,255,255,0.5); margin: 4px 0;
+    }
+    .status-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+      margin-right: 6px; background: #71717a;
+    }
+    .status-dot.wait { background: #facc15; box-shadow: 0 0 8px #facc15; }
+    .status-dot.ok { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .status-dot.err { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+    .controls-mini {
+      margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border);
+      font-size: 0.74rem; color: var(--text-dim); line-height: 1.5;
+    }
+    kbd {
+      background: #232330; border: 1px solid #3f3f52; border-radius: 4px;
+      padding: 1px 5px; color: #fff; font-family: monospace; font-size: 0.72rem;
+    }
+
+    /* Roster Panel */
+    .roster-panel { overflow-y: auto; max-height: 88vh; }
+    .char-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 10px; margin-bottom: 12px;
+    }
+    .char-card {
+      background: rgba(255,255,255,0.03); border: 2px solid var(--border);
+      border-radius: 12px; padding: 10px; cursor: pointer;
+      display: flex; gap: 11px; align-items: center; transition: all 0.16s ease;
+    }
+    .char-card:hover { background: rgba(255,255,255,0.06); }
+    .char-card.selected {
+      border-color: var(--crimson); background: rgba(225, 29, 72, 0.14);
+      box-shadow: 0 0 18px rgba(225, 29, 72, 0.25);
+    }
+    .char-portrait {
+      width: 66px; height: 66px; border-radius: 10px;
+      background: #000; border: 1px solid rgba(255,255,255,0.2);
+      flex-shrink: 0; object-fit: contain;
+    }
+    .char-meta h3 { margin: 0 0 3px; font-size: 1rem; }
+    .char-tag {
+      display: inline-block; font-size: 0.66rem; font-weight: 700;
+      padding: 2px 7px; border-radius: 99px; background: #272736; color: #e4e4e7;
+    }
+    .diff-stars { color: var(--gold); font-size: 0.78rem; margin-top: 4px; }
+
+    .empty-roster {
+      border: 1px dashed rgba(225, 29, 72, 0.5); background: rgba(225, 29, 72, 0.08);
+      border-radius: 12px; padding: 20px; text-align: center; line-height: 1.6;
+    }
+
+    .detail-box {
+      background: rgba(0,0,0,0.38); border: 1px solid var(--border);
+      border-radius: 12px; padding: 13px;
+    }
+    .detail-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      border-bottom: 1px solid var(--border); padding-bottom: 9px; margin-bottom: 10px; gap: 10px;
+    }
+    .stat-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .stat-pill {
+      background: #14141d; border: 1px solid var(--border);
+      padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 600;
+    }
+    .detail-cols { display: grid; grid-template-columns: 1fr 1.25fr; gap: 12px; }
+    .info-list { display: flex; flex-direction: column; gap: 7px; }
+    .info-item {
+      background: rgba(255,255,255,0.025); border-left: 3px solid var(--crimson);
+      padding: 6px 9px; border-radius: 0 6px 6px 0;
+    }
+    .info-item.passive { border-left-color: #38bdf8; }
+    .info-item.m1 { border-left-color: #facc15; }
+    .info-item-title { font-size: 0.8rem; font-weight: 700; display: flex; justify-content: space-between; }
+    .info-item-desc { font-size: 0.73rem; color: var(--text-dim); margin-top: 2px; line-height: 1.38; }
+    .lore-box {
+      margin-top: 9px; padding: 8px 10px; border-radius: 8px;
+      background: rgba(225, 29, 72, 0.08); border: 1px solid rgba(225, 29, 72, 0.25);
+      font-size: 0.74rem; color: #e4e4e7; line-height: 1.45; font-style: italic;
+    }
+
+    /* HUD */
+    #hud { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+    .hud-top {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      width: min(940px, 90vw);
+      display: grid; grid-template-columns: 1fr 98px 1fr; gap: 10px; align-items: center;
+    }
+    .hp-card {
+      background: rgba(8, 8, 13, 0.84); border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 10px; padding: 7px 11px; backdrop-filter: blur(4px);
+    }
+    .hp-header {
+      display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 800; margin-bottom: 4px;
+    }
+    .hp-bar-bg {
+      width: 100%; height: 14px; background: #1c1c26; border-radius: 99px;
+      overflow: hidden; border: 1px solid rgba(255,255,255,0.12);
+    }
+    .hp-bar-fill {
+      height: 100%; width: 100%;
+      background: linear-gradient(90deg, #dc2626, #f43f5e);
+      transition: width 0.14s ease-out;
+    }
+    .hp-bar-fill.p2 { background: linear-gradient(90deg, #7c3aed, #c084fc); }
+    .hp-bar-fill.phase2 { background: linear-gradient(90deg, #ffffff, #e11d48); box-shadow: 0 0 12px #fff; }
+    .status-badges { display: flex; gap: 4px; margin-top: 4px; min-height: 16px; flex-wrap: wrap; }
+    .badge {
+      font-size: 0.64rem; font-weight: 800; padding: 1px 6px; border-radius: 4px; text-transform: uppercase;
+    }
+    .badge.bleed { background: #991b1b; color: #fecaca; }
+    .badge.slow { background: #1e3a8a; color: #bfdbfe; }
+    .badge.ink { background: #312e81; color: #c7d2fe; }
+    .badge.p2 { background: #fff; color: #000; }
+    .badge.stun { background: #ca8a04; color: #fef08a; }
+
+    .timer-box {
+      background: rgba(8, 8, 13, 0.88); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 6px; text-align: center;
+    }
+    .timer-val { font-size: 1.32rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .timer-sub { font-size: 0.62rem; color: var(--text-dim); text-transform: uppercase; }
+
+    /* Top-right Quick Buttons during Battle */
+    .hud-top-actions {
+      position: fixed; top: 12px; right: 12px; z-index: 12;
+      display: flex; gap: 6px; pointer-events: auto;
+    }
+    .hud-action-btn {
+      background: rgba(12, 12, 18, 0.85); color: #f4f4f5;
+      border: 1px solid rgba(255,255,255,0.22); border-radius: 8px;
+      padding: 6px 10px; font-size: 0.74rem; font-weight: 700; cursor: pointer;
+    }
+    .hud-action-btn.active { border-color: #22c55e; color: #4ade80; box-shadow: 0 0 10px rgba(34,197,94,0.35); }
+
+    /* PC Bottom Hotbar */
+    #pc-hud-bottom {
+      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 7px;
+    }
+    .meter-wrap {
+      width: 320px; background: rgba(10,10,15,0.85);
+      border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px;
+    }
+    .meter-label { display: flex; justify-content: space-between; font-size: 0.7rem; font-weight: 700; margin-bottom: 3px; }
+    .meter-bg { height: 7px; background: #1c1c28; border-radius: 99px; overflow: hidden; }
+    .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #e11d48, #ffffff); transition: width 0.15s; }
+
+    .skill-bar { display: flex; gap: 10px; }
+    .skill-slot {
+      width: 78px; height: 78px; border-radius: 10px;
+      background: rgba(12, 12, 18, 0.88); border: 2px solid rgba(255,255,255,0.2);
+      position: relative; overflow: hidden;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 4px; text-align: center;
+    }
+    .skill-slot.ready { border-color: rgba(255,255,255,0.55); }
+    .skill-slot.recast { border-color: #818cf8; box-shadow: 0 0 16px #6366f1; }
+    .skill-key { position: absolute; top: 4px; left: 6px; font-size: 0.7rem; font-weight: 900; color: var(--gold); }
+    .skill-name { font-size: 0.66rem; font-weight: 700; line-height: 1.15; margin-top: 8px; }
+    .skill-cd-overlay {
+      position: absolute; inset: 0; background: rgba(0, 0, 0, 0.78);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.05rem; font-weight: 900; color: #fff;
+    }
+    .action-hints {
+      display: flex; gap: 11px; font-size: 0.72rem; color: #d4d4d8;
+      background: rgba(0,0,0,0.68); padding: 5px 14px; border-radius: 99px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    /* Crosshair (Standard & ShiftLock) */
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 10px; height: 10px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.65); z-index: 9; pointer-events: none;
+    }
+    #crosshair.shiftlock {
+      width: 18px; height: 18px; border: 2px solid #22c55e;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.8);
+    }
+    #crosshair.shiftlock::after {
+      content: ''; position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%); width: 4px; height: 4px;
+      border-radius: 50%; background: #fff;
+    }
+
+    #lock-hint {
+      position: fixed; top: 82px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.78); border: 1px solid var(--crimson);
+      padding: 5px 14px; border-radius: 99px; font-size: 0.76rem; z-index: 12;
+      pointer-events: auto; cursor: pointer;
+    }
+
+    /* MOBILE TOUCH CONTROLS UI */
+    #mobile-controls {
+      position: fixed; inset: 0; z-index: 11; pointer-events: none;
+    }
+    #mob-cam-zone {
+      position: absolute; top: 70px; right: 0; width: 55%; height: calc(100% - 70px);
+      pointer-events: auto; z-index: 1;
+    }
+    #mob-joy-base {
+      position: absolute; left: 26px; bottom: 28px;
+      width: 130px; height: 130px; border-radius: 50%;
+      background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.28);
+      pointer-events: auto; z-index: 3; touch-action: none;
+    }
+    #mob-joy-knob {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 54px; height: 54px; border-radius: 50%;
+      background: rgba(225, 29, 72, 0.8); border: 2px solid #fff;
+      pointer-events: none;
+    }
+    #mob-meter-bar-wrap {
+      position: absolute; bottom: 168px; left: 26px; width: 160px;
+      background: rgba(10,10,15,0.8); border: 1px solid var(--border);
+      border-radius: 8px; padding: 4px 8px; z-index: 2;
+    }
+    .mob-btn-cluster {
+      position: absolute; right: 18px; bottom: 20px; z-index: 3;
+      pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+    }
+    .mob-row { display: flex; gap: 10px; align-items: center; }
+    .mob-btn {
+      width: 60px; height: 60px; border-radius: 50%;
+      background: rgba(14, 14, 22, 0.85); border: 2px solid rgba(255,255,255,0.35);
+      color: #fff; font-weight: 800; font-size: 0.72rem;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; overflow: hidden; text-align: center; touch-action: none;
+    }
+    .mob-btn:active, .mob-btn.pressed { transform: scale(0.93); border-color: var(--crimson); background: rgba(225,29,72,0.35); }
+    .mob-btn.m1 { width: 76px; height: 76px; border-color: var(--crimson); font-size: 0.95rem; background: rgba(225,29,72,0.28); }
+    .mob-btn.skill { width: 56px; height: 56px; border-color: rgba(255,255,255,0.45); }
+    .mob-btn.skill.recast { border-color: #818cf8; box-shadow: 0 0 14px #6366f1; }
+    .mob-cd {
+      position: absolute; inset: 0; background: rgba(0,0,0,0.78);
+      display: flex; align-items: center; justify-content: center; font-size: 0.95rem; font-weight: 900;
+    }
+
+    /* Cutscene UI */
+    .letterbox {
+      position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 30;
+      transition: height 0.5s ease;
+    }
+    #lb-top { top: 0; }
+    #lb-bottom { bottom: 0; }
+    .letterbox.active { height: 11vh; }
+
+    #cutscene-sub {
+      position: fixed; bottom: 14vh; left: 50%; transform: translateX(-50%);
+      z-index: 31; text-align: center; pointer-events: none;
+      background: rgba(0,0,0,0.78); padding: 10px 22px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.2);
+      font-size: 1.05rem; font-weight: 700; color: #fff; text-shadow: 0 0 10px #e11d48;
+      width: min(760px, 90vw);
+    }
+
+    .end-card { width: min(460px, 92vw); text-align: center; }
+    .end-title { font-size: 2rem; font-weight: 900; margin: 0 0 8px; }
+    .end-title.win { color: #22c55e; }
+    .end-title.lose { color: #ef4444; }
+
+    #combat-toast {
+      position: fixed; top: 88px; right: 16px; z-index: 12;
+      display: flex; flex-direction: column; gap: 4px; pointer-events: none; align-items: flex-end;
+    }
+    .toast-msg {
+      background: rgba(0,0,0,0.76); border-right: 3px solid var(--crimson);
+      padding: 4px 10px; border-radius: 4px; font-size: 0.76rem; font-weight: 700;
+      animation: fadeToast 2.2s forwards;
+    }
+    @keyframes fadeToast {
+      0% { opacity: 0; transform: translateX(12px); }
+      12% { opacity: 1; transform: translateX(0); }
+      80% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    @media (max-width: 920px) {
+      .menu-container { grid-template-columns: 1fr; overflow-y: auto; max-height: 96vh; }
+      .detail-cols { grid-template-columns: 1fr; }
+      .hud-top { width: 96vw; grid-template-columns: 1fr 78px 1fr; gap: 6px; }
+      .hp-header { font-size: 0.72rem; }
+      .timer-val { font-size: 1.05rem; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+
+<!-- 1. DEVICE SELECTION AT START -->
+<div id="device-overlay" class="overlay">
+  <div class="device-modal">
+    <h1 class="game-title" style="font-size:1.7rem;">CHỌN THIẾT BỊ CỦA BẠN</h1>
+    <div class="subtitle">Game sẽ tự bố trí giao diện, góc nhìn và nút bấm phù hợp nhất cho máy bạn</div>
+    <div class="device-grid">
+      <div class="device-choice" onclick="chooseDevice('pc')">
+        <div class="device-icon">🖥️</div>
+        <div class="device-name">PC / Laptop</div>
+        <div class="device-desc">Chuột + Bàn phím, khóa chuột xoay góc nhìn, bật/tắt ShiftLock bằng phím <b>Shift</b>.</div>
+      </div>
+      <div class="device-choice" onclick="chooseDevice('mobile')">
+        <div class="device-icon">📱</div>
+        <div class="device-name">Mobile / Tablet</div>
+        <div class="device-desc">Joystick ảo di chuyển, vuốt màn hình xoay camera, cụm nút Skill & ShiftLock cảm ứng.</div>
+      </div>
+    </div>
+    <button class="btn" style="margin-top:16px; width:100%;" onclick="toggleFullscreen()">⛶ Bật / Tắt Toàn Màn Hình (Fullscreen)</button>
+  </div>
+</div>
+
+<!-- 2. MAIN MENU / LOBBY -->
+<div id="menu-overlay" class="overlay hidden">
+  <div class="menu-container">
+    <div class="card">
+      <div class="top-utility-row">
+        <button class="mini-pill-btn" id="btn-switch-device" onclick="openDevicePicker()">Thiết bị: PC</button>
+        <button class="mini-pill-btn" id="btn-menu-fs" onclick="toggleFullscreen()">⛶ Toàn màn hình</button>
+      </div>
+
+      <h1 class="game-title">TROLLGE: INCIDENT PVP</h1>
+      <div class="subtitle">Modular 3D Arena — Nạp nhân vật tự động từ file .js</div>
+
+      <div class="section-label">Chế độ chơi</div>
+      <div class="mode-tabs">
+        <button class="btn active" id="tab-bot" onclick="selectMode('bot')">Đấu Bot</button>
+        <button class="btn" id="tab-host" onclick="selectMode('host')">Tạo Phòng</button>
+        <button class="btn" id="tab-join" onclick="selectMode('join')">Vào Phòng</button>
+      </div>
+
+      <div id="panel-bot" class="room-box">
+        <div style="font-size:0.8rem; font-weight:700; margin-bottom:6px;">Chọn nhân vật cho AI Bot:</div>
+        <select id="bot-char-select"></select>
+        <div style="font-size:0.73rem; color:var(--text-dim); margin-top:7px;">
+          Bot tự động di chuyển, đỡ đòn, combo M1 4 hit và kích hoạt toàn bộ Skill của file nhân vật.
+        </div>
+      </div>
+
+      <div id="panel-host" class="room-box hidden">
+        <div style="font-size:0.76rem; color:var(--text-dim);">ID Phòng của bạn (gửi cho bạn bè):</div>
+        <div class="room-id-big" id="host-room-id">----</div>
+        <div style="display:flex; gap:8px; margin-top:6px;">
+          <button class="btn" style="flex:1" onclick="createRoom()">Tạo ID Mới</button>
+          <button class="btn" style="flex:1" onclick="copyRoomId()">Copy ID</button>
+        </div>
+        <div style="margin-top:9px; font-size:0.78rem;" id="host-status">
+          <span class="status-dot wait"></span>Nhấn "Tạo ID Mới" để mở phòng
+        </div>
+      </div>
+
+      <div id="panel-join" class="room-box hidden">
+        <div style="font-size:0.76rem; color:var(--text-dim);">Nhập ID phòng (4 số) để tham gia 1v1:</div>
+        <div class="input-row">
+          <input type="text" id="join-room-input" placeholder="VD: 4829" maxlength="8" />
+          <button class="btn" style="white-space:nowrap" onclick="joinRoom()">Kết Nối</button>
+        </div>
+        <div style="margin-top:9px; font-size:0.78rem;" id="join-status">
+          <span class="status-dot"></span>Chưa kết nối phòng nào
+        </div>
+      </div>
+
+      <div id="p2p-lobby-info" class="room-box hidden" style="border-style:solid; border-color:#22c55e;">
+        <div style="font-size:0.78rem; font-weight:700; color:#4ade80;">ĐÃ KẾT NỐI 1V1!</div>
+        <div style="font-size:0.75rem; margin-top:4px;" id="opp-pick-label">Đối thủ đang chọn: ...</div>
+      </div>
+
+      <button class="btn btn-primary" id="btn-start-match" style="margin-top:12px;" onclick="startMatchClick()">
+        BẮT ĐẦU CHIẾN ĐẤU
+      </button>
+
+      <div class="controls-mini" id="menu-controls-guide"></div>
+    </div>
+
+    <div class="card roster-panel">
+      <div class="section-label" style="margin-top:0;">Danh Sách Trollge (<span id="roster-count">0</span>)</div>
+      <div class="char-grid" id="char-grid"></div>
+      <div id="char-detail-container" class="detail-box"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 3. IN-GAME HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="hp-card">
+      <div class="hp-header">
+        <span id="hud-p1-name">P1</span>
+        <span id="hud-p1-hp-text">0 / 0</span>
+      </div>
+      <div class="hp-bar-bg"><div class="hp-bar-fill" id="hud-p1-bar"></div></div>
+      <div class="status-badges" id="hud-p1-badges"></div>
+    </div>
+
+    <div class="timer-box">
+      <div class="timer-val" id="hud-timer">03:00</div>
+      <div class="timer-sub" id="hud-mode-tag">1V1 ARENA</div>
+    </div>
+
+    <div class="hp-card">
+      <div class="hp-header">
+        <span id="hud-p2-name">P2</span>
+        <span id="hud-p2-hp-text">0 / 0</span>
+      </div>
+      <div class="hp-bar-bg"><div class="hp-bar-fill p2" id="hud-p2-bar"></div></div>
+      <div class="status-badges" id="hud-p2-badges"></div>
+    </div>
+  </div>
+
+  <div class="hud-top-actions">
+    <button class="hud-action-btn" id="btn-shiftlock-hud" onclick="toggleShiftLock()">ShiftLock: TẮT</button>
+    <button class="hud-action-btn" id="btn-hud-fs" onclick="toggleFullscreen()">⛶</button>
+  </div>
+
+  <div id="lock-hint" onclick="requestLock()">Click vào màn hình để khóa chuột xoay góc nhìn (ESC mở chuột)</div>
+  <div id="crosshair"></div>
+  <div id="combat-toast"></div>
+
+  <!-- PC BOTTOM HUD -->
+  <div id="pc-hud-bottom">
+    <div class="meter-wrap">
+      <div class="meter-label">
+        <span id="hud-meter-title">PASSIVE METER</span>
+        <span id="hud-meter-val">0%</span>
+      </div>
+      <div class="meter-bg"><div class="meter-fill" id="hud-meter-bar"></div></div>
+    </div>
+    <div class="skill-bar" id="hud-skills"></div>
+    <div class="action-hints">
+      <span><b>LMB / J</b>: M1 (4-Hit)</span>
+      <span><b>RMB / F</b>: Đỡ / Parry</span>
+      <span><b>Q</b>: Dash</span>
+      <span><b>Shift</b>: ShiftLock</span>
+      <span><b>1-4</b>: Skill</span>
+      <span id="hud-m1-combo" style="color:#facc15; font-weight:800;">M1: 0/4</span>
+    </div>
+  </div>
+
+  <!-- MOBILE TOUCH UI -->
+  <div id="mobile-controls" class="hidden">
+    <div id="mob-cam-zone"></div>
+
+    <div id="mob-meter-bar-wrap">
+      <div class="meter-label" style="font-size:0.65rem;">
+        <span id="mob-meter-title">METER</span>
+        <span id="mob-meter-val">0%</span>
+      </div>
+      <div class="meter-bg"><div class="meter-fill" id="mob-meter-bar"></div></div>
+    </div>
+
+    <div id="mob-joy-base">
+      <div id="mob-joy-knob"></div>
+    </div>
+
+    <div class="mob-btn-cluster">
+      <div class="mob-row">
+        <div class="mob-btn skill" id="mob-skill-0" ontouchstart="mobSkill(event,0)"><span>1</span><div class="mob-cd hidden" id="mob-cd-0"></div></div>
+        <div class="mob-btn skill" id="mob-skill-1" ontouchstart="mobSkill(event,1)"><span>2</span><div class="mob-cd hidden" id="mob-cd-1"></div></div>
+        <div class="mob-btn skill" id="mob-skill-2" ontouchstart="mobSkill(event,2)"><span>3</span><div class="mob-cd hidden" id="mob-cd-2"></div></div>
+        <div class="mob-btn skill" id="mob-skill-3" ontouchstart="mobSkill(event,3)"><span>4</span><div class="mob-cd hidden" id="mob-cd-3"></div></div>
+      </div>
+      <div class="mob-row">
+        <div class="mob-btn" id="mob-btn-block" ontouchstart="mobBlock(event,true)" ontouchend="mobBlock(event,false)" ontouchcancel="mobBlock(event,false)">ĐỠ</div>
+        <div class="mob-btn" ontouchstart="mobDash(event)">DASH</div>
+        <div class="mob-btn" ontouchstart="mobJump(event)">NHẢY</div>
+        <div class="mob-btn m1" ontouchstart="mobM1(event)">M1</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CUTSCENE OVERLAY -->
+<div id="lb-top" class="letterbox"></div>
+<div id="lb-bottom" class="letterbox"></div>
+<div id="cutscene-sub" class="hidden"></div>
+
+<!-- END MATCH OVERLAY -->
+<div id="end-overlay" class="overlay hidden">
+  <div class="card end-card">
+    <h2 class="end-title" id="end-title">CHIẾN THẮNG!</h2>
+    <p id="end-desc" style="color:var(--text-dim); font-size:0.9rem; margin-bottom:16px;"></p>
+    <div style="display:flex; gap:10px;">
+      <button class="btn btn-primary" style="flex:1" onclick="rematch()">Đấu Lại</button>
+      <button class="btn" style="flex:1" onclick="backToMenu()">Về Menu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   1. MODULAR CHARACTER REGISTRY
+   Mỗi file nhân vật (.js) chỉ cần gọi registerCharacter({...})
+   ============================================================ */
+window.CHAR_REGISTRY = {};
+window.registerCharacter = function(charObj) {
+  if (!charObj || !charObj.id) return;
+  window.CHAR_REGISTRY[charObj.id] = charObj;
+};
+
+/* ============================================================
+   2. WEB AUDIO SYNTHESIZER
+   ============================================================ */
+const AudioFX = (() => {
+  let ctx = null;
+  function ensure() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function tone(freq, type, dur, vol = 0.16, slideTo = null) {
+    try {
+      const ac = ensure();
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, ac.currentTime);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), ac.currentTime + dur);
+      g.gain.setValueAtTime(vol, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + dur);
+    } catch {}
+  }
+  function noise(dur, vol = 0.18, filterFreq = 900) {
+    try {
+      const ac = ensure();
+      const buf = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1);
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const flt = ac.createBiquadFilter();
+      flt.type = 'lowpass'; flt.frequency.value = filterFreq;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(vol, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+      src.connect(flt); flt.connect(g); g.connect(ac.destination);
+      src.start();
+    } catch {}
+  }
+  return {
+    slash: () => { noise(0.11, 0.15, 2400); tone(480, 'sawtooth', 0.09, 0.08, 160); },
+    heavyHit: () => { noise(0.18, 0.25, 650); tone(120, 'triangle', 0.22, 0.22, 42); },
+    shotgun: () => { noise(0.32, 0.35, 1600); tone(150, 'sawtooth', 0.2, 0.22, 35); },
+    phone: () => { tone(880, 'sine', 0.12, 0.12); setTimeout(() => tone(1174, 'sine', 0.18, 0.12), 120); },
+    stomp: () => { noise(0.4, 0.35, 320); tone(90, 'sine', 0.45, 0.3, 28); },
+    scream: () => { tone(320, 'sawtooth', 0.7, 0.15, 920); noise(0.65, 0.18, 3000); },
+    ink: () => { noise(0.28, 0.2, 700); tone(190, 'square', 0.26, 0.12, 70); },
+    block: () => { tone(520, 'triangle', 0.09, 0.14, 240); },
+    parry: () => { tone(1200, 'sine', 0.22, 0.22, 1800); },
+    cutscene: () => { tone(58, 'sawtooth', 2.4, 0.14, 48); tone(116, 'sine', 2.4, 0.1, 110); }
+  };
+})();
+
+/* ============================================================
+   3. DEVICE MODE, FULLSCREEN & SHIFTLOCK
+   ============================================================ */
+let deviceType = 'pc'; // 'pc' | 'mobile'
+let selectedMode = 'bot';
+let selectedChar = null;
+let oppChar = null;
+let peer = null, conn = null, isHost = false, currentRoomCode = '';
+let remoteReady = false, localReady = false;
+
+function chooseDevice(type) {
+  deviceType = type;
+  document.getElementById('device-overlay').classList.add('hidden');
+  document.getElementById('menu-overlay').classList.remove('hidden');
+  document.getElementById('btn-switch-device').textContent = 'Thiết bị: ' + (type === 'pc' ? 'PC / Laptop' : 'Mobile');
+
+  const guide = document.getElementById('menu-controls-guide');
+  if (type === 'pc') {
+    guide.innerHTML = `
+      <b>Điều khiển PC:</b><br>
+      <kbd>W A S D</kbd> Di chuyển • <kbd>Space</kbd> Nhảy • <kbd>Q</kbd> Dash né<br>
+      <kbd>Shift</kbd> Bật/Tắt ShiftLock • <kbd>LMB</kbd>/<kbd>J</kbd> M1 • <kbd>RMB</kbd>/<kbd>F</kbd> Đỡ<br>
+      <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> Kỹ năng • Click màn hình để khóa chuột`;
+  } else {
+    guide.innerHTML = `
+      <b>Điều khiển Mobile:</b><br>
+      Joystick trái để chạy • Vuốt nửa phải để xoay góc nhìn<br>
+      Dùng cụm nút cảm ứng bên phải để M1, Đỡ, Dash, Nhảy & tung 4 Skill.`;
+  }
+  initRosterUI();
+}
+
+function openDevicePicker() {
+  document.getElementById('menu-overlay').classList.add('hidden');
+  document.getElementById('device-overlay').classList.remove('hidden');
+}
+
+function toggleFullscreen() {
+  const doc = document.documentElement;
+  const isFs = document.fullscreenElement || document.webkitFullscreenElement;
+  if (!isFs) {
+    (doc.requestFullscreen || doc.webkitRequestFullscreen || (() => {})).call(doc);
+  } else {
+    (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+  }
+}
+
+document.addEventListener('fullscreenchange', () => {
+  const isFs = !!document.fullscreenElement;
+  const mBtn = document.getElementById('btn-menu-fs');
+  const hBtn = document.getElementById('btn-hud-fs');
+  if (mBtn) mBtn.textContent = isFs ? '⛶ Thoát Fullscreen' : '⛶ Toàn màn hình';
+  if (hBtn) hBtn.textContent = isFs ? '✕ FS' : '⛶';
+});
+
+function toggleShiftLock(forceState = null) {
+  gameState.shiftLock = (forceState !== null) ? forceState : !gameState.shiftLock;
+  const btn = document.getElementById('btn-shiftlock-hud');
+  const ch = document.getElementById('crosshair');
+  if (btn) {
+    btn.textContent = 'ShiftLock: ' + (gameState.shiftLock ? 'BẬT' : 'TẮT');
+    btn.classList.toggle('active', gameState.shiftLock);
+  }
+  if (ch) ch.classList.toggle('shiftlock', gameState.shiftLock);
+  if (gameState.shiftLock && deviceType === 'pc' && gameState.running && document.pointerLockElement !== canvas) {
+    requestLock();
+  }
+}
+
+/* ============================================================
+   4. DYNAMIC MENU & ROSTER BUILDER
+   ============================================================ */
+function initRosterUI() {
+  const list = Object.values(window.CHAR_REGISTRY);
+  document.getElementById('roster-count').textContent = list.length;
+  const grid = document.getElementById('char-grid');
+  const botSelect = document.getElementById('bot-char-select');
+  const detail = document.getElementById('char-detail-container');
+
+  if (list.length === 0) {
+    grid.innerHTML = '';
+    botSelect.innerHTML = '<option value="">-- Chưa có nhân vật --</option>';
+    detail.innerHTML = `
+      <div class="empty-roster">
+        <h3 style="margin:0 0 8px; color:#fda4af;">Chưa nạp file nhân vật (.js) nào!</h3>
+        <div style="font-size:0.85rem; color:#e4e4e7;">
+          Hãy đặt các file nhân vật (ví dụ <code>happiness.js</code>, <code>tallguy.js</code>...) vào cùng thư mục với <b>Trollge.html</b>,<br>
+          rồi thêm thẻ <code>&lt;script src="ten_nhan_vat.js"&gt;&lt;/script&gt;</code> vào phần cuối file <b>Trollge.html</b> và tải lại trang.
+        </div>
+      </div>`;
+    selectedChar = null;
+    updateStartButton();
+    return;
+  }
+
+  botSelect.innerHTML = list.map(c => `<option value="${c.id}">${c.name} (${c.role})</option>`).join('');
+  grid.innerHTML = list.map(c => {
+    const imgUrl = c.createFaceCanvas ? c.createFaceCanvas().toDataURL() : '';
+    return `
+      <div class="char-card" id="card-${c.id}" onclick="selectCharacter('${c.id}')">
+        <img class="char-portrait" src="${imgUrl}" alt="${c.name}" />
+        <div class="char-meta">
+          <h3>${c.name}</h3>
+          <span class="char-tag">${c.role}</span>
+          <div class="diff-stars">${c.difficulty || ''}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  if (!selectedChar || !window.CHAR_REGISTRY[selectedChar]) {
+    selectedChar = list[0].id;
+  }
+  if (list.length > 1) {
+    const alt = list.find(c => c.id !== selectedChar) || list[0];
+    botSelect.value = alt.id;
+  }
+  selectCharacter(selectedChar);
+  updateStartButton();
+}
+
+function selectMode(mode) {
+  selectedMode = mode;
+  ['bot', 'host', 'join'].forEach(m => {
+    document.getElementById('tab-' + m).classList.toggle('active', m === mode);
+    document.getElementById('panel-' + m).classList.toggle('hidden', m !== mode);
+  });
+  document.getElementById('p2p-lobby-info').classList.add('hidden');
+  updateStartButton();
+}
+
+function selectCharacter(cid) {
+  if (!window.CHAR_REGISTRY[cid]) return;
+  selectedChar = cid;
+  Object.keys(window.CHAR_REGISTRY).forEach(id => {
+    document.getElementById('card-' + id)?.classList.toggle('selected', id === cid);
+  });
+  renderCharacterDetails(cid);
+  if (conn && conn.open) conn.send({ type: 'LOBBY_PICK', charId: cid });
+}
+
+function renderCharacterDetails(cid) {
+  const c = window.CHAR_REGISTRY[cid];
+  const box = document.getElementById('char-detail-container');
+  box.innerHTML = `
+    <div class="detail-header">
+      <div>
+        <h2 style="margin:0; font-size:1.2rem;">${c.name}</h2>
+        <div style="font-size:0.76rem; color:#facc15; margin-top:2px;">${c.difficulty}</div>
+      </div>
+      <div class="stat-pills">
+        <span class="stat-pill">HP: ${c.maxHp}</span>
+        <span class="stat-pill">Tốc độ: ${c.speed}</span>
+        <span class="stat-pill">Tầm M1: ${c.m1Range}m</span>
+        <span class="stat-pill">Combo M1: ${c.m1Damages.reduce((a,b)=>a+b,0)} DMG</span>
+      </div>
+    </div>
+    <div class="detail-cols">
+      <div>
+        <div class="section-label" style="margin-top:0;">Passives (${c.passives.length}) & M1</div>
+        <div class="info-list">
+          ${c.passives.map(p => `
+            <div class="info-item passive">
+              <div class="info-item-title"><span>${p.name}</span><span style="color:#38bdf8;font-size:0.66rem;">PASSIVE</span></div>
+              <div class="info-item-desc">${p.desc}</div>
+            </div>`).join('')}
+          <div class="info-item m1">
+            <div class="info-item-title"><span>Chuỗi M1 (4 Hit)</span><span style="color:#facc15;font-size:0.66rem;">M1</span></div>
+            <div class="info-item-desc">${c.m1Desc}</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="section-label" style="margin-top:0;">Bộ 4 Kỹ Năng</div>
+        <div class="info-list">
+          ${c.skills.map(s => `
+            <div class="info-item">
+              <div class="info-item-title"><span>[${s.key}] ${s.name}</span><span style="color:#fda4af;font-size:0.7rem;">CD: ${s.cd}s</span></div>
+              <div class="info-item-desc">${s.desc}</div>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="lore-box"><b>Lore TUI:</b> ${c.lore}</div>
+  `;
+}
+
+function updateStartButton() {
+  const btn = document.getElementById('btn-start-match');
+  const hasChars = Object.keys(window.CHAR_REGISTRY).length > 0;
+  if (!hasChars) {
+    btn.disabled = true;
+    btn.textContent = 'CẦN ÍT NHẤT 1 FILE NHÂN VẬT (.JS)';
+    return;
+  }
+  if (selectedMode === 'bot') {
+    btn.disabled = false;
+    btn.textContent = 'BẮT ĐẦU ĐẤU BOT';
+  } else {
+    const connected = conn && conn.open;
+    btn.disabled = !connected;
+    btn.textContent = connected
+      ? (isHost ? 'BẮT ĐẦU TRẬN 1V1' : (localReady ? 'ĐANG CHỜ CHỦ PHÒNG...' : 'SẴN SÀNG CHIẾN ĐẤU'))
+      : 'CHỜ KẾT NỐI PHÒNG...';
+  }
+}
+
+/* ============================================================
+   5. P2P MULTIPLAYER (PeerJS Room ID)
+   ============================================================ */
+function cleanupPeer() {
+  if (conn) { try { conn.close(); } catch {} conn = null; }
+  if (peer) { try { peer.destroy(); } catch {} peer = null; }
+  remoteReady = false; localReady = false;
+}
+
+function createRoom() {
+  cleanupPeer();
+  isHost = true;
+  currentRoomCode = String(Math.floor(1000 + Math.random() * 9000));
+  document.getElementById('host-room-id').textContent = currentRoomCode;
+  setHostStatus('wait', 'Đang khởi tạo máy chủ phòng...');
+
+  peer = new Peer('tui-pvp-room-' + currentRoomCode, {
+    config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+  });
+  peer.on('open', () => setHostStatus('wait', 'Phòng mở thành công! Đang chờ Người chơi 2 nhập ID...'));
+  peer.on('connection', (incoming) => {
+    if (conn && conn.open) { incoming.close(); return; }
+    conn = incoming;
+    setupConnection();
+    setHostStatus('ok', 'Người chơi 2 đã vào phòng!');
+  });
+  peer.on('error', (err) => setHostStatus('err', 'Lỗi P2P: ' + err.type + ' (Thử tạo ID mới)'));
+}
+
+function copyRoomId() {
+  if (!currentRoomCode) return;
+  navigator.clipboard?.writeText(currentRoomCode);
+  setHostStatus('wait', 'Đã copy ID: ' + currentRoomCode + ' — Gửi cho bạn bè!');
+}
+
+function joinRoom() {
+  const code = document.getElementById('join-room-input').value.trim();
+  if (!code) { setJoinStatus('err', 'Vui lòng nhập ID phòng!'); return; }
+  cleanupPeer();
+  isHost = false;
+  currentRoomCode = code;
+  setJoinStatus('wait', 'Đang kết nối tới phòng ' + code + '...');
+
+  peer = new Peer(undefined, { config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] } });
+  peer.on('open', () => {
+    conn = peer.connect('tui-pvp-room-' + code, { reliable: true });
+    setupConnection();
+  });
+  peer.on('error', (err) => setJoinStatus('err', 'Không tìm thấy phòng hoặc lỗi: ' + err.type));
+}
+
+function setupConnection() {
+  conn.on('open', () => {
+    document.getElementById('p2p-lobby-info').classList.remove('hidden');
+    if (!isHost) setJoinStatus('ok', 'Đã kết nối vào phòng ' + currentRoomCode + '!');
+    if (selectedChar) conn.send({ type: 'LOBBY_PICK', charId: selectedChar });
+    updateStartButton();
+  });
+  conn.on('data', (msg) => handleNetMessage(msg));
+  conn.on('close', () => {
+    document.getElementById('p2p-lobby-info').classList.add('hidden');
+    if (isHost) setHostStatus('err', 'Người chơi 2 đã thoát phòng.');
+    else setJoinStatus('err', 'Mất kết nối với chủ phòng.');
+    updateStartButton();
+    if (gameState.running) endMatch(true, 'Đối thủ đã ngắt kết nối!');
+  });
+}
+
+function setHostStatus(cls, text) { document.getElementById('host-status').innerHTML = `<span class="status-dot ${cls}"></span>${text}`; }
+function setJoinStatus(cls, text) { document.getElementById('join-status').innerHTML = `<span class="status-dot ${cls}"></span>${text}`; }
+
+function startMatchClick() {
+  if (!selectedChar) return;
+  if (selectedMode === 'bot') {
+    oppChar = document.getElementById('bot-char-select').value || selectedChar;
+    beginMatch('bot');
+  } else if (conn && conn.open) {
+    if (!oppChar) oppChar = selectedChar;
+    if (isHost) {
+      conn.send({ type: 'START_MATCH', hostChar: selectedChar, guestChar: oppChar });
+      beginMatch('pvp');
+    } else {
+      localReady = true;
+      conn.send({ type: 'GUEST_READY', charId: selectedChar });
+      updateStartButton();
+    }
+  }
+}
+
+/* ============================================================
+   6. THREE.JS SCENE & REWORKED DARK SPACIOUS TUI MAP
+   ============================================================ */
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x030306);
+scene.fog = new THREE.FogExp2(0x030306, 0.0115);
+
+const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 520);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Dim Moody Night Lighting
+const hemiLight = new THREE.HemisphereLight(0x525266, 0x050508, 0.42);
+scene.add(hemiLight);
+
+const moonLight = new THREE.DirectionalLight(0x94a3b8, 0.55);
+moonLight.position.set(35, 65, 25);
+moonLight.castShadow = true;
+moonLight.shadow.mapSize.set(1024, 1024);
+moonLight.shadow.camera.near = 5;
+moonLight.shadow.camera.far = 160;
+const sd = 65;
+moonLight.shadow.camera.left = -sd; moonLight.shadow.camera.right = sd;
+moonLight.shadow.camera.top = sd; moonLight.shadow.camera.bottom = -sd;
+scene.add(moonLight);
+
+const ARENA_RADIUS = 60;
+const obstacles = []; // { type: 'circle', x, z, r } | { type: 'box', minX, maxX, minZ, maxZ }
+const flickerLights = [];
+
+function addBoxObstacle(x, y, z, w, h, d, mat) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  obstacles.push({ type: 'box', minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  return mesh;
+}
+
+function buildReworkedDarkMap() {
+  // Wet Dark Asphalt Floor Texture with faded road lines
+  const fc = document.createElement('canvas');
+  fc.width = 512; fc.height = 512;
+  const fx = fc.getContext('2d');
+  fx.fillStyle = '#09090d';
+  fx.fillRect(0, 0, 512, 512);
+  // Subtle grime & cracks
+  for (let i = 0; i < 420; i++) {
+    fx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.015)' : 'rgba(0,0,0,0.28)';
+    fx.fillRect(Math.random() * 512, Math.random() * 512, 6 + Math.random() * 24, 4 + Math.random() * 14);
+  }
+  fx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+  fx.lineWidth = 2;
+  for (let i = 0; i <= 512; i += 64) {
+    fx.beginPath(); fx.moveTo(i, 0); fx.lineTo(i, 512); fx.stroke();
+    fx.beginPath(); fx.moveTo(0, i); fx.lineTo(512, i); fx.stroke();
+  }
+  const fTex = new THREE.CanvasTexture(fc);
+  fTex.wrapS = fTex.wrapT = THREE.RepeatWrapping;
+  fTex.repeat.set(22, 22);
+
+  const floor = new THREE.Mesh(
+    new THREE.CylinderGeometry(ARENA_RADIUS + 4, ARENA_RADIUS + 8, 2, 64),
+    new THREE.MeshStandardMaterial({ map: fTex, roughness: 0.72, metalness: 0.18 })
+  );
+  floor.position.y = -1;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // Dark Road Crossings across center
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x050508, roughness: 0.85 });
+  const road1 = new THREE.Mesh(new THREE.PlaneGeometry(14, ARENA_RADIUS * 1.9), roadMat);
+  road1.rotation.x = -Math.PI / 2; road1.position.y = 0.015; road1.receiveShadow = true;
+  scene.add(road1);
+  const road2 = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_RADIUS * 1.9, 14), roadMat);
+  road2.rotation.x = -Math.PI / 2; road2.position.y = 0.016; road2.receiveShadow = true;
+  scene.add(road2);
+
+  // Faded Yellow Road Dashes
+  const dashMat = new THREE.MeshBasicMaterial({ color: 0x713f12 });
+  for (let p = -50; p <= 50; p += 10) {
+    if (Math.abs(p) < 8) continue;
+    const d1 = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 4.2), dashMat);
+    d1.rotation.x = -Math.PI / 2; d1.position.set(0, 0.025, p); scene.add(d1);
+    const d2 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.45), dashMat);
+    d2.rotation.x = -Math.PI / 2; d2.position.set(p, 0.025, 0); scene.add(d2);
+  }
+
+  // Crimson Void Boundary Ring & Center Incident Seal
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(ARENA_RADIUS - 0.5, ARENA_RADIUS + 0.25, 72),
+    new THREE.MeshBasicMaterial({ color: 0x9f1239, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; scene.add(ring);
+
+  const seal = new THREE.Mesh(
+    new THREE.RingGeometry(6.8, 7.2, 40),
+    new THREE.MeshBasicMaterial({ color: 0x27272a, side: THREE.DoubleSide })
+  );
+  seal.rotation.x = -Math.PI / 2; seal.position.y = 0.03; scene.add(seal);
+
+  // Dark Concrete Materials
+  const darkConc = new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.94 });
+  const rustMetal = new THREE.MeshStandardMaterial({ color: 0x1c1615, roughness: 0.8, metalness: 0.45 });
+
+  // 3-Story Ruined Parking Garage Structure (Lore Landmark at North-West edge)
+  const gx = -38, gz = -36;
+  for (let floorIdx = 0; floorIdx < 3; floorIdx++) {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(20, 0.8, 14), darkConc);
+    slab.position.set(gx, 5.2 * (floorIdx + 1), gz);
+    slab.castShadow = true; slab.receiveShadow = true;
+    scene.add(slab);
+  }
+  // Garage support pillars (with real collision)
+  [[-8, -5], [0, -5], [8, -5], [-8, 5], [0, 5], [8, 5]].forEach(([ox, oz]) => {
+    addBoxObstacle(gx + ox, 8.2, gz + oz, 1.8, 16.4, 1.8, darkConc);
+  });
+  const garageLight = new THREE.PointLight(0xe11d48, 1.35, 32);
+  garageLight.position.set(gx, 4.2, gz + 6);
+  scene.add(garageLight);
+  flickerLights.push({ light: garageLight, base: 1.35, phase: 1.2 });
+
+  // Abandoned Ruined Wall & Tower on East side
+  addBoxObstacle(42, 4.5, 16, 2.4, 9, 14, darkConc);
+  addBoxObstacle(38, 3.0, -24, 10, 6, 2.2, darkConc);
+
+  // Concrete Road Barriers & Rusted Crates
+  const barriers = [
+    [18, 10, 5.5, 1.5, 1.1], [-18, -10, 5.5, 1.5, 1.1],
+    [-22, 20, 1.2, 1.5, 5.5], [22, -20, 1.2, 1.5, 5.5],
+    [28, 28, 3.2, 2.8, 3.2], [-30, 32, 3.5, 3.2, 3.5]
+  ];
+  barriers.forEach(([x, z, w, h, d], idx) => {
+    addBoxObstacle(x, h / 2, z, w, h, d, idx >= 4 ? rustMetal : darkConc);
+  });
+
+  // Tall Broken Pillars & Streetlamps
+  const lampCoords = [
+    [16, 18], [-16, 18], [16, -18], [-16, -18],
+    [34, 6], [-34, -6], [6, 36], [-6, -36]
+  ];
+  lampCoords.forEach(([x, z], i) => {
+    const h = 9 + (i % 3) * 1.5;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, h, 8), rustMetal);
+    pole.position.set(x, h / 2, z); pole.castShadow = true;
+    scene.add(pole);
+    obstacles.push({ type: 'circle', x, z, r: 0.7 });
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.25, 0.6), rustMetal);
+    head.position.set(x * 0.96, h, z * 0.96);
+    head.lookAt(0, h, 0);
+    scene.add(head);
+
+    const isRed = i % 2 === 0;
+    const lp = new THREE.PointLight(isRed ? 0xe11d48 : 0xcbd5e1, 1.0, 24);
+    lp.position.set(x * 0.94, h - 0.5, z * 0.94);
+    scene.add(lp);
+    flickerLights.push({ light: lp, base: 1.0, phase: i * 1.9 });
+  });
+
+  // Twisted Dead Trees around outer rim
+  const deadMat = new THREE.MeshStandardMaterial({ color: 0x08080a, roughness: 1 });
+  for (let i = 0; i < 16; i++) {
+    const ang = (i / 16) * Math.PI * 2 + 0.15;
+    const dist = 46 + (i % 3) * 4;
+    const tx = Math.cos(ang) * dist, tz = Math.sin(ang) * dist;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.65, 9, 6), deadMat);
+    trunk.position.set(tx, 4.5, tz); trunk.rotation.z = (Math.random() - 0.5) * 0.25;
+    scene.add(trunk);
+    obstacles.push({ type: 'circle', x: tx, z: tz, r: 0.85 });
+  }
+
+  // Eerie Distant Pale Moon + Mysterious Floating Glass House high in the sky
+  const moon = new THREE.Mesh(
+    new THREE.SphereGeometry(6, 20, 20),
+    new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })
+  );
+  moon.position.set(-70, 95, -130);
+  scene.add(moon);
+
+  const floatHouse = new THREE.Group();
+  const fhBody = new THREE.Mesh(
+    new THREE.BoxGeometry(10, 7, 10),
+    new THREE.MeshStandardMaterial({ color: 0x08080c, roughness: 0.8 })
+  );
+  const fhWin = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.8, 3.2),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+  );
+  fhWin.position.set(0, 0.5, 5.05);
+  floatHouse.add(fhBody, fhWin);
+  floatHouse.position.set(12, 70, -48);
+  scene.add(floatHouse);
+}
+buildReworkedDarkMap();
+
+/* ============================================================
+   7. CUTSCENE 3D ROOM (Dark Overgrown Glass Room at y = 180)
+   ============================================================ */
+const cutsceneObj = {
+  group: new THREE.Group(),
+  baseY: 180,
+  chairPos: new THREE.Vector3(0, 180, 0),
+  actors: [],
+  slashFlash: null
+};
+
+function buildCutsceneRoom() {
+  const g = cutsceneObj.group;
+  g.position.set(0, cutsceneObj.baseY, 0);
+
+  const cFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(16, 0.5, 16),
+    new THREE.MeshStandardMaterial({ color: 0x0a0b0c, roughness: 0.95 })
+  );
+  cFloor.position.y = -0.25; cFloor.receiveShadow = true;
+  g.add(cFloor);
+
+  const grassMat = new THREE.MeshStandardMaterial({ color: 0x162916, roughness: 0.9 });
+  for (let i = 0; i < 110; i++) {
+    const gh = 0.25 + Math.random() * 0.55;
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.12, gh, 4), grassMat);
+    blade.position.set((Math.random() - 0.5) * 14, gh / 2, (Math.random() - 0.5) * 14);
+    blade.rotation.set((Math.random() - 0.5) * 0.35, 0, (Math.random() - 0.5) * 0.35);
+    g.add(blade);
+  }
+
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x11181c, transparent: true, opacity: 0.45, roughness: 0.2, metalness: 0.3, side: THREE.DoubleSide
+  });
+  const wallSolid = new THREE.MeshStandardMaterial({ color: 0x07080a, roughness: 0.95 });
+
+  const backGlass = new THREE.Mesh(new THREE.PlaneGeometry(16, 9), glassMat);
+  backGlass.position.set(0, 4.5, -8); g.add(backGlass);
+  const leftGlass = new THREE.Mesh(new THREE.PlaneGeometry(16, 9), glassMat);
+  leftGlass.rotation.y = Math.PI / 2; leftGlass.position.set(-8, 4.5, 0); g.add(leftGlass);
+
+  const rTop = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.5, 16), wallSolid); rTop.position.set(8, 7.75, 0);
+  const rBot = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.5, 16), wallSolid); rBot.position.set(8, 1.25, 0);
+  const rL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4, 6), wallSolid); rL.position.set(8, 4.5, -5);
+  const rR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4, 6), wallSolid); rR.position.set(8, 4.5, 5);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(16, 0.4, 16), wallSolid); roof.position.y = 9;
+  g.add(rTop, rBot, rL, rR, roof);
+
+  const winGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(4, 4),
+    new THREE.MeshBasicMaterial({ color: 0xfffbeb, side: THREE.DoubleSide })
+  );
+  winGlow.rotation.y = -Math.PI / 2; winGlow.position.set(8.05, 4.5, 0);
+  g.add(winGlow);
+
+  // Wooden Chair
+  const chair = new THREE.Group();
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x3b2718, roughness: 0.85 });
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 1.5), woodMat); seat.position.y = 1.1;
+  const backRest = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.6, 0.16), woodMat); backRest.position.set(0, 1.9, -0.68);
+  chair.add(seat, backRest);
+  [[-0.62, -0.62], [0.62, -0.62], [-0.62, 0.62], [0.62, 0.62]].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.1, 0.14), woodMat);
+    leg.position.set(lx, 0.55, lz); chair.add(leg);
+  });
+  g.add(chair);
+
+  // Volumetric Sunbeam
+  const sunSpot = new THREE.SpotLight(0xfff1c1, 4.2, 26, Math.PI / 5.5, 0.65, 1);
+  sunSpot.position.set(7.5, 5.4, 0); sunSpot.target.position.set(0, 0.6, 0);
+  g.add(sunSpot, sunSpot.target);
+
+  const sunBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.6, 3.3, 10.5, 24, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })
+  );
+  sunBeam.position.set(3.6, 2.8, 0); sunBeam.rotation.z = 0.94;
+  g.add(sunBeam);
+
+  const cAmb = new THREE.PointLight(0x94a3b8, 0.7, 18); cAmb.position.set(-3, 5, 4);
+  g.add(cAmb);
+
+  const sf = new THREE.Mesh(
+    new THREE.RingGeometry(0.3, 2.6, 24),
+    new THREE.MeshBasicMaterial({ color: 0xe11d48, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+  );
+  sf.position.set(0, 2.1, 0.5);
+  g.add(sf);
+  cutsceneObj.slashFlash = sf;
+
+  scene.add(g);
+}
+buildCutsceneRoom();
+
+/* ============================================================
+   8. BASE R6 RIG BUILDER HELPER (Dùng chung cho các file .js nhân vật)
+   ============================================================ */
+function createR6BaseRig(opts = {}) {
+  const root = new THREE.Group();
+  const bodyColor = opts.bodyColor ?? 0x101014;
+  const mat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.78, metalness: 0.1 });
+
+  const torsoW = opts.torsoW ?? 1.25;
+  const torsoH = opts.torsoH ?? 1.35;
+  const torsoD = opts.torsoD ?? 0.68;
+  const legW = opts.legW ?? 0.56;
+  const legH = opts.legH ?? 1.35;
+  const armW = opts.armW ?? 0.52;
+  const armH = opts.armH ?? 1.32;
+  const headSize = opts.headSize ?? 1.02;
+
+  const bodyPivot = new THREE.Group();
+  bodyPivot.position.y = legH;
+  root.add(bodyPivot);
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(torsoW, torsoH, torsoD), mat);
+  torso.position.y = torsoH / 2; torso.castShadow = true;
+  bodyPivot.add(torso);
+
+  const legLPivot = new THREE.Group(); legLPivot.position.set(-torsoW * 0.26, legH, 0);
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(legW, legH, legW), mat);
+  legL.position.y = -legH / 2; legL.castShadow = true; legLPivot.add(legL); root.add(legLPivot);
+
+  const legRPivot = new THREE.Group(); legRPivot.position.set(torsoW * 0.26, legH, 0);
+  const legR = new THREE.Mesh(new THREE.BoxGeometry(legW, legH, legW), mat);
+  legR.position.y = -legH / 2; legR.castShadow = true; legRPivot.add(legR); root.add(legRPivot);
+
+  const armLPivot = new THREE.Group();
+  armLPivot.position.set(-(torsoW / 2 + armW / 2 + 0.05), torsoH - 0.15, 0);
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(armW, armH, armW), mat);
+  armL.position.y = -armH / 2 + 0.1; armL.castShadow = true; armLPivot.add(armL); bodyPivot.add(armLPivot);
+
+  const armRPivot = new THREE.Group();
+  armRPivot.position.set((torsoW / 2 + armW / 2 + 0.05), torsoH - 0.15, 0);
+  const armR = new THREE.Mesh(new THREE.BoxGeometry(armW, armH, armW), mat);
+  armR.position.y = -armH / 2 + 0.1; armR.castShadow = true; armRPivot.add(armR); bodyPivot.add(armRPivot);
+
+  const headPivot = new THREE.Group();
+  headPivot.position.y = torsoH + (opts.neckHeight ?? 0.48);
+  bodyPivot.add(headPivot);
+
+  if (opts.hasNeck) {
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.45, 8), mat);
+    neck.position.y = -0.35; headPivot.add(neck);
+  }
+
+  const darkHeadMat = new THREE.MeshStandardMaterial({ color: opts.headColor ?? 0x09090c, roughness: 0.85 });
+  const faceMat = opts.faceCanvas
+    ? new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(opts.faceCanvas) })
+    : darkHeadMat;
+  const headMats = [darkHeadMat, darkHeadMat, darkHeadMat, darkHeadMat, faceMat, darkHeadMat];
+  const headMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(headSize * 1.08, headSize * 0.96, headSize * 0.86),
+    headMats
+  );
+  headMesh.castShadow = true;
+  headPivot.add(headMesh);
+
+  return {
+    root, bodyPivot, legLPivot, legRPivot, armLPivot, armRPivot, headPivot,
+    legH, armH, torsoH
+  };
+}
+
+/* ============================================================
+   9. VFX, PROJECTILES & TOASTS
+   ============================================================ */
+const vfxList = [];
+const projectiles = [];
+
+function spawnRingVFX(pos, color, startR, endR, dur = 0.45, y = 0.08) {
+  const m = new THREE.Mesh(
+    new THREE.RingGeometry(startR, startR + 0.35, 32),
+    new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(pos.x, y, pos.z);
+  scene.add(m);
+  vfxList.push({ mesh: m, age: 0, dur, type: 'ring', startR, endR });
+}
+
+function spawnSlashArc(pos, yaw, color, radius = 2.6) {
+  const m = new THREE.Mesh(
+    new THREE.RingGeometry(radius * 0.65, radius, 20, 1, -Math.PI * 0.45, Math.PI * 0.9),
+    new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.rotation.z = -yaw + Math.PI / 2;
+  m.position.set(pos.x, 1.4, pos.z);
+  scene.add(m);
+  vfxList.push({ mesh: m, age: 0, dur: 0.22, type: 'fade' });
+}
+
+function spawnParticles(pos, color, count = 12, speed = 7) {
+  const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 });
+  for (let i = 0; i < count; i++) {
+    const p = new THREE.Mesh(geo, mat.clone());
+    p.position.set(pos.x, pos.y + 1.2, pos.z);
+    scene.add(p);
+    const ang = Math.random() * Math.PI * 2;
+    const spd = speed * (0.4 + Math.random() * 0.8);
+    vfxList.push({
+      mesh: p, age: 0, dur: 0.45 + Math.random() * 0.25, type: 'particle',
+      vx: Math.cos(ang) * spd, vy: 2 + Math.random() * 5, vz: Math.sin(ang) * spd
+    });
+  }
+}
+
+function spawnInkHand(pos) {
+  const hand = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x050508, roughness: 0.6 });
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, 0.6), mat);
+  palm.position.y = 0.7; hand.add(palm);
+  for (let i = -2; i <= 2; i++) {
+    const finger = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.1, 0.18), mat);
+    finger.position.set(i * 0.22, 1.75, 0); finger.rotation.x = 0.25;
+    hand.add(finger);
+  }
+  const puddle = new THREE.Mesh(new THREE.CircleGeometry(2.1, 24), new THREE.MeshBasicMaterial({ color: 0x020204 }));
+  puddle.rotation.x = -Math.PI / 2; puddle.position.y = 0.04; hand.add(puddle);
+  hand.position.set(pos.x, 0, pos.z);
+  scene.add(hand);
+  vfxList.push({ mesh: hand, age: 0, dur: 1.5, type: 'hand' });
+}
+
+function addToast(text, color = '#e11d48') {
+  const wrap = document.getElementById('combat-toast');
+  const el = document.createElement('div');
+  el.className = 'toast-msg';
+  el.style.borderRightColor = color;
+  el.textContent = text;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 2200);
+}
+
+/* ============================================================
+   10. COMBAT ENGINE & GAME STATE
+   ============================================================ */
+const gameState = {
+  running: false,
+  mode: 'bot',
+  timer: 180,
+  p1: null,
+  p2: null,
+  shiftLock: false,
+  cutsceneActive: false,
+  cutsceneTime: 0,
+  cutsceneHandler: null,
+  camYaw: 0,
+  camPitch: 0.28,
+  netAccum: 0
+};
+
+function createFighter(charId, isLocal, startX, startZ, startYaw) {
+  const cfg = window.CHAR_REGISTRY[charId];
+  const rig = cfg.buildRig ? cfg.buildRig(TUI_API) : createR6BaseRig();
+  rig.root.position.set(startX, 0, startZ);
+  rig.root.rotation.y = startYaw;
+  scene.add(rig.root);
+
+  return {
+    charId, cfg, rig, isLocal,
+    pos: new THREE.Vector3(startX, 0, startZ),
+    vel: new THREE.Vector3(0, 0, 0),
+    yaw: startYaw,
+    hp: cfg.maxHp,
+    maxHp: cfg.maxHp,
+    meter: 0,
+    phase2: false,
+    phase2Triggered: false,
+    m1Step: 0, m1Timer: 0, m1ComboReset: 0,
+    animAction: 'idle', animTimer: 0,
+    blocking: false, blockStartTime: 0,
+    dashCd: 0, dashTimer: 0, dashDir: new THREE.Vector3(),
+    cds: [0, 0, 0, 0],
+    bleedTimer: 0, bleedTick: 0,
+    slowTimer: 0, slowFactor: 0,
+    stunTimer: 0, grabbedTimer: 0, speedBuffTimer: 0,
+    inkMarkTimer: 0, inkRecastWindow: 0, inkLineMesh: null,
+    custom: {},
+    aiCooldown: 0, aiStrafeDir: 1
+  };
+}
+
+// Public API exposed to all character .js files
+const TUI_API = {
+  THREE, scene, camera, cutsceneObj, AudioFX,
+  createR6BaseRig, spawnRingVFX, spawnSlashArc, spawnParticles, spawnInkHand, addToast,
+  projectiles,
+  isHitInCone: (att, def, range, minDot) => isHitInCone(att, def, range, minDot),
+  applyHit: (att, def, dmg, opts, label) => applyHit(att, def, dmg, opts, label),
+  startCutscene: (duration, setupFn, updateFn, endFn) => startCustomCutscene(duration, setupFn, updateFn, endFn),
+  sendCustomEvent: (payload) => {
+    if (gameState.mode === 'pvp' && conn?.open) conn.send({ type: 'CHAR_EVENT', payload });
+  }
+};
+window.TUI_API = TUI_API;
+
+function startCustomCutscene(duration, setupFn, updateFn, endFn) {
+  gameState.cutsceneActive = true;
+  gameState.cutsceneTime = 0;
+  gameState.cutsceneHandler = { duration, updateFn, endFn };
+  document.getElementById('lb-top').classList.add('active');
+  document.getElementById('lb-bottom').classList.add('active');
+  document.getElementById('cutscene-sub').classList.remove('hidden');
+  setupFn?.(TUI_API);
+}
+
+function updateCutscene(dt) {
+  gameState.cutsceneTime += dt;
+  const h = gameState.cutsceneHandler;
+  if (!h) { gameState.cutsceneActive = false; return; }
+  const subEl = document.getElementById('cutscene-sub');
+  if (gameState.cutsceneTime < h.duration) {
+    h.updateFn?.(gameState.cutsceneTime, dt, subEl, TUI_API);
+  } else {
+    h.endFn?.(TUI_API);
+    gameState.cutsceneActive = false;
+    gameState.cutsceneHandler = null;
+    document.getElementById('lb-top').classList.remove('active');
+    document.getElementById('lb-bottom').classList.remove('active');
+    subEl.classList.add('hidden');
+  }
+}
+
+/* ============================================================
+   11. PC & MOBILE INPUT HANDLERS
+   ============================================================ */
+const keys = {};
+let draggingCamera = false;
+const mobInput = { joyX: 0, joyY: 0, joyTouchId: null, camTouchId: null, lastCamX: 0, lastCamY: 0 };
+
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (!gameState.running || gameState.cutsceneActive) return;
+
+  if (e.key === 'Shift') {
+    e.preventDefault();
+    toggleShiftLock();
+    return;
+  }
+  if (k === 'j') tryM1(gameState.p1, gameState.p2);
+  if (k === 'f') startBlock(gameState.p1, true);
+  if (k === 'q') tryDash(gameState.p1);
+  if (['1', '2', '3', '4'].includes(k)) trySkill(gameState.p1, gameState.p2, Number(k) - 1);
+});
+
+window.addEventListener('keyup', (e) => {
+  const k = e.key.toLowerCase();
+  keys[k] = false;
+  if (k === 'f' && gameState.p1) startBlock(gameState.p1, false);
+});
+
+canvas.addEventListener('mousedown', (e) => {
+  if (!gameState.running || gameState.cutsceneActive || deviceType === 'mobile') return;
+  if (e.button === 0) {
+    draggingCamera = true;
+    tryM1(gameState.p1, gameState.p2);
+  } else if (e.button === 2) {
+    startBlock(gameState.p1, true);
+  }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 0) draggingCamera = false;
+  if (e.button === 2 && gameState.p1) startBlock(gameState.p1, false);
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+window.addEventListener('mousemove', (e) => {
+  if (!gameState.running || gameState.cutsceneActive || deviceType === 'mobile') return;
+  if (document.pointerLockElement === canvas || draggingCamera) {
+    gameState.camYaw -= e.movementX * 0.004;
+    gameState.camPitch = Math.max(-0.18, Math.min(0.95, gameState.camPitch + e.movementY * 0.0032));
+  }
+});
+
+function requestLock() {
+  if (deviceType === 'pc') canvas.requestPointerLock?.();
+}
+
+document.addEventListener('pointerlockchange', () => {
+  const hint = document.getElementById('lock-hint');
+  if (hint) hint.classList.toggle('hidden', document.pointerLockElement === canvas || deviceType === 'mobile');
+});
+
+// Mobile Joystick & Touch Camera Setup
+(function initMobileTouch() {
+  const joyBase = document.getElementById('mob-joy-base');
+  const joyKnob = document.getElementById('mob-joy-knob');
+  const camZone = document.getElementById('mob-cam-zone');
+
+  joyBase.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    mobInput.joyTouchId = t.identifier;
+    updateJoy(t);
+  }, { passive: false });
+
+  joyBase.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === mobInput.joyTouchId) updateJoy(t);
+    }
+  }, { passive: false });
+
+  const endJoy = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === mobInput.joyTouchId) {
+        mobInput.joyTouchId = null;
+        mobInput.joyX = 0; mobInput.joyY = 0;
+        joyKnob.style.transform = 'translate(-50%, -50%)';
+      }
+    }
+  };
+  joyBase.addEventListener('touchend', endJoy);
+  joyBase.addEventListener('touchcancel', endJoy);
+
+  function updateJoy(t) {
+    const rect = joyBase.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = t.clientX - cx;
+    let dy = t.clientY - cy;
+    const maxR = rect.width * 0.38;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+    joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    mobInput.joyX = dx / maxR;
+    mobInput.joyY = dy / maxR;
+  }
+
+  camZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    mobInput.camTouchId = t.identifier;
+    mobInput.lastCamX = t.clientX;
+    mobInput.lastCamY = t.clientY;
+  }, { passive: false });
+
+  camZone.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === mobInput.camTouchId) {
+        const dx = t.clientX - mobInput.lastCamX;
+        const dy = t.clientY - mobInput.lastCamY;
+        mobInput.lastCamX = t.clientX;
+        mobInput.lastCamY = t.clientY;
+        gameState.camYaw -= dx * 0.0065;
+        gameState.camPitch = Math.max(-0.18, Math.min(0.95, gameState.camPitch + dy * 0.005));
+      }
+    }
+  }, { passive: false });
+
+  const endCam = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === mobInput.camTouchId) mobInput.camTouchId = null;
+    }
+  };
+  camZone.addEventListener('touchend', endCam);
+  camZone.addEventListener('touchcancel', endCam);
+})();
+
+function mobM1(e) { e.preventDefault(); if (gameState.running && !gameState.cutsceneActive) tryM1(gameState.p1, gameState.p2); }
+function mobSkill(e, idx) { e.preventDefault(); if (gameState.running && !gameState.cutsceneActive) trySkill(gameState.p1, gameState.p2, idx); }
+function mobDash(e) { e.preventDefault(); if (gameState.running && !gameState.cutsceneActive) tryDash(gameState.p1); }
+function mobJump(e) { e.preventDefault(); if (gameState.running && !gameState.cutsceneActive && gameState.p1.pos.y <= 0.02) gameState.p1.vel.y = 11.5; }
+function mobBlock(e, st) {
+  e.preventDefault();
+  document.getElementById('mob-btn-block').classList.toggle('pressed', st);
+  if (gameState.running && !gameState.cutsceneActive) startBlock(gameState.p1, st);
+}
+
+/* ============================================================
+   12. MATCH LIFECYCLE
+   ============================================================ */
+function clearEntities() {
+  if (gameState.p1) {
+    scene.remove(gameState.p1.rig.root);
+    if (gameState.p1.inkLineMesh) scene.remove(gameState.p1.inkLineMesh);
+  }
+  if (gameState.p2) {
+    scene.remove(gameState.p2.rig.root);
+    if (gameState.p2.inkLineMesh) scene.remove(gameState.p2.inkLineMesh);
+  }
+  vfxList.forEach(v => scene.remove(v.mesh)); vfxList.length = 0;
+  projectiles.forEach(p => scene.remove(p.mesh)); projectiles.length = 0;
+}
+
+function beginMatch(mode) {
+  clearEntities();
+  gameState.mode = mode;
+  gameState.running = true;
+  gameState.timer = 180;
+  gameState.cutsceneActive = false;
+  gameState.camYaw = (isHost || mode === 'bot') ? 0 : Math.PI;
+  toggleShiftLock(false);
+
+  const p1Start = (mode === 'pvp' && !isHost) ? [0, -18, 0] : [0, 18, Math.PI];
+  const p2Start = (mode === 'pvp' && !isHost) ? [0, 18, Math.PI] : [0, -18, 0];
+
+  gameState.p1 = createFighter(selectedChar, true, p1Start[0], p1Start[1], p1Start[2]);
+  gameState.p2 = createFighter(oppChar, false, p2Start[0], p2Start[1], p2Start[2]);
+
+  document.getElementById('menu-overlay').classList.add('hidden');
+  document.getElementById('end-overlay').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('hud-mode-tag').textContent = mode === 'bot' ? 'VS AI BOT' : '1V1 ROOM #' + currentRoomCode;
+
+  // Toggle PC vs Mobile HUD
+  const isMob = deviceType === 'mobile';
+  document.getElementById('pc-hud-bottom').classList.toggle('hidden', isMob);
+  document.getElementById('mobile-controls').classList.toggle('hidden', !isMob);
+  document.getElementById('lock-hint').classList.toggle('hidden', isMob);
+
+  buildSkillHotbar();
+  updateHUD();
+}
+
+function buildSkillHotbar() {
+  const f = gameState.p1;
+  document.getElementById('hud-skills').innerHTML = f.cfg.skills.map((s, i) => `
+    <div class="skill-slot ready" id="slot-skill-${i}">
+      <span class="skill-key">${s.key}</span>
+      <span class="skill-name" id="slot-name-${i}">${s.name}</span>
+      <div class="skill-cd-overlay hidden" id="slot-cd-${i}">0</div>
+    </div>
+  `).join('');
+
+  // Mobile skill names
+  f.cfg.skills.forEach((s, i) => {
+    const el = document.getElementById('mob-skill-' + i);
+    if (el) el.querySelector('span').textContent = s.name.split(' ')[0];
+  });
+
+  const mTitle = f.cfg.meterTitle || 'PASSIVE METER';
+  document.getElementById('hud-meter-title').textContent = mTitle;
+  document.getElementById('mob-meter-title').textContent = mTitle.split(' ')[0];
+}
+
+function endMatch(localWon, reason) {
+  gameState.running = false;
+  document.exitPointerLock?.();
+  document.getElementById('hud').classList.add('hidden');
+  const endEl = document.getElementById('end-overlay');
+  endEl.classList.remove('hidden');
+  const title = document.getElementById('end-title');
+  title.textContent = localWon ? 'CHIẾN THẮNG!' : 'THẤT BẠI!';
+  title.className = 'end-title ' + (localWon ? 'win' : 'lose');
+  document.getElementById('end-desc').textContent = reason;
+}
+
+function rematch() {
+  if (gameState.mode === 'bot') beginMatch('bot');
+  else if (conn && conn.open) { conn.send({ type: 'REMATCH_REQ' }); beginMatch('pvp'); }
+}
+
+function backToMenu() {
+  gameState.running = false;
+  document.exitPointerLock?.();
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('end-overlay').classList.add('hidden');
+  document.getElementById('menu-overlay').classList.remove('hidden');
+}
+
+/* ============================================================
+   13. GENERIC COMBAT DISPATCHERS
+   ============================================================ */
+function startBlock(f, state) {
+  if (!f || f.stunTimer > 0 || f.grabbedTimer > 0) { if (f) f.blocking = false; return; }
+  if (state && !f.blocking) f.blockStartTime = performance.now();
+  f.blocking = state;
+}
+
+function tryDash(f) {
+  if (!f || f.dashCd > 0 || f.stunTimer > 0 || f.grabbedTimer > 0) return;
+  f.dashCd = 2.4;
+  f.dashTimer = 0.24;
+  const fwd = new THREE.Vector3(-Math.sin(gameState.camYaw), 0, -Math.cos(gameState.camYaw));
+  const right = new THREE.Vector3(Math.cos(gameState.camYaw), 0, -Math.sin(gameState.camYaw));
+  const dir = new THREE.Vector3();
+  if (f.isLocal) {
+    if (keys['w'] || mobInput.joyY < -0.25) dir.add(fwd);
+    if (keys['s'] || mobInput.joyY > 0.25) dir.sub(fwd);
+    if (keys['d'] || mobInput.joyX > 0.25) dir.add(right);
+    if (keys['a'] || mobInput.joyX < -0.25) dir.sub(right);
+  }
+  if (dir.lengthSq() < 0.01) dir.set(Math.sin(f.yaw), 0, Math.cos(f.yaw));
+  dir.normalize();
+  f.dashDir.copy(dir);
+  spawnParticles(f.pos, 0xffffff, 8, 5);
+  AudioFX.slash();
+}
+
+function tryM1(att, def) {
+  if (!att || att.m1Timer > 0 || att.stunTimer > 0 || att.grabbedTimer > 0 || att.blocking) return;
+  att.m1Step = (att.m1Step % 4) + 1;
+  att.m1Timer = att.cfg.m1Cooldown;
+  att.m1ComboReset = 1.35;
+  att.animAction = 'm1_' + att.m1Step;
+  att.animTimer = 0.26;
+
+  att.cfg.onM1?.(att, def, att.m1Step, TUI_API);
+  AudioFX.slash();
+
+  const slashCol = att.cfg.slashColor ? att.cfg.slashColor(att) : 0xffffff;
+  spawnSlashArc(att.pos, att.yaw, slashCol, att.cfg.m1Range * 0.72);
+
+  if (def && isHitInCone(att, def, att.cfg.m1Range, 0.25)) {
+    const dmgMult = att.cfg.getDmgMult ? att.cfg.getDmgMult(att) : 1.0;
+    const baseDmg = att.cfg.m1Damages[att.m1Step - 1] * dmgMult;
+    const isHit4 = att.m1Step === 4;
+    const opts = att.cfg.getM1HitOpts
+      ? att.cfg.getM1HitOpts(att, att.m1Step)
+      : { stun: isHit4 ? 0.28 : 0.08, kb: isHit4 ? 9.5 : 2.5 };
+    applyHit(att, def, baseDmg, opts, 'M1 Hit ' + att.m1Step);
+    att.cfg.onM1Hit?.(att, def, att.m1Step, TUI_API);
+  }
+}
+
+function trySkill(att, def, idx) {
+  if (!att || att.stunTimer > 0 || att.grabbedTimer > 0 || att.blocking) return;
+  if (att.cfg.canRecastSkill?.(att, def, idx)) {
+    att.cfg.castSkill?.(att, def, idx, TUI_API, true);
+    return;
+  }
+  if (att.cds[idx] > 0) return;
+  const cdMult = att.cfg.getCdMult ? att.cfg.getCdMult(att) : 1.0;
+  att.cds[idx] = att.cfg.skills[idx].cd * cdMult;
+  att.cfg.castSkill?.(att, def, idx, TUI_API, false);
+}
+
+function isHitInCone(att, def, range, minDot) {
+  const toDef = def.pos.clone().sub(att.pos);
+  toDef.y = 0;
+  const dist = toDef.length();
+  if (dist > range + def.cfg.hurtRadius) return false;
+  if (dist < 0.85) return true;
+  toDef.normalize();
+  const fwd = new THREE.Vector3(Math.sin(att.yaw), 0, Math.cos(att.yaw));
+  return fwd.dot(toDef) >= minDot;
+}
+
+function applyHit(att, def, rawDmg, opts = {}, label = '') {
+  if (!def || def.hp <= 0) return;
+  if (def.dashTimer > 0.04) { addToast('Né Đòn Hoàn Hảo!', '#facc15'); return; }
+
+  let dmg = def.cfg.modifyIncomingDmg ? def.cfg.modifyIncomingDmg(def, rawDmg) : rawDmg;
+
+  if (def.blocking && !opts.ignoreBlock) {
+    const blockAge = (performance.now() - def.blockStartTime) / 1000;
+    if (blockAge <= 0.24) {
+      AudioFX.parry();
+      spawnRingVFX(def.pos, 0xfacc15, 0.3, 2.5, 0.3, 1.3);
+      att.stunTimer = 0.85;
+      addToast('PARRY! Phản đòn choáng 0.85s!', '#facc15');
+      return;
+    } else {
+      dmg *= 0.30;
+      AudioFX.block();
+      spawnParticles(def.pos, 0x94a3b8, 5, 4);
+    }
+  } else {
+    AudioFX.heavyHit();
+    spawnParticles(def.pos, 0xe11d48, 8, 6);
+  }
+
+  dmg = Math.round(dmg);
+  def.hp = Math.max(0, def.hp - dmg);
+
+  if (opts.bleed) def.bleedTimer = Math.max(def.bleedTimer, opts.bleed);
+  if (opts.slow) { def.slowTimer = opts.slow; def.slowFactor = opts.slowFactor || 0.4; }
+  if (opts.stun && !def.blocking) def.stunTimer = Math.max(def.stunTimer, opts.stun);
+
+  if (opts.kb && !def.cfg.immuneKnockback && !def.blocking) {
+    const push = def.pos.clone().sub(att.pos); push.y = 0;
+    if (push.lengthSq() > 0.01) push.normalize();
+    def.vel.x += push.x * opts.kb;
+    def.vel.z += push.z * opts.kb;
+  }
+
+  if (att.isLocal) addToast(`${label}: -${dmg} HP`);
+
+  if (gameState.mode === 'pvp' && conn?.open && att.isLocal) {
+    conn.send({
+      type: 'HIT_EVENT', dmg, label,
+      bleed: opts.bleed || 0, slow: opts.slow || 0, slowFactor: opts.slowFactor || 0,
+      stun: opts.stun || 0, kb: opts.kb || 0, ignoreBlock: !!opts.ignoreBlock,
+      inkMark: !!opts.inkMark
+    });
+  }
+
+  def.cfg.onTakeDamage?.(def, att, dmg, TUI_API);
+  if (def.hp <= 0) endMatch(att.isLocal, `${att.cfg.name} đã hạ gục ${def.cfg.name}!`);
+}
+
+/* ============================================================
+   14. FIGHTER UPDATE, COLLISIONS & BOT AI
+   ============================================================ */
+function getMoveSpeed(f) {
+  let spd = f.cfg.getSpeed ? f.cfg.getSpeed(f) : f.cfg.speed;
+  if (f.speedBuffTimer > 0) spd *= 1.25;
+  if (f.slowTimer > 0) spd *= (1 - f.slowFactor);
+  if (f.blocking) spd *= 0.42;
+  return spd;
+}
+
+function updateFighter(f, other, dt, timeNow) {
+  if (!f) return;
+  f.dashCd = Math.max(0, f.dashCd - dt);
+  f.m1Timer = Math.max(0, f.m1Timer - dt);
+  f.animTimer = Math.max(0, f.animTimer - dt);
+  f.stunTimer = Math.max(0, f.stunTimer - dt);
+  f.grabbedTimer = Math.max(0, f.grabbedTimer - dt);
+  f.speedBuffTimer = Math.max(0, f.speedBuffTimer - dt);
+  f.slowTimer = Math.max(0, f.slowTimer - dt);
+  f.inkMarkTimer = Math.max(0, f.inkMarkTimer - dt);
+  f.inkRecastWindow = Math.max(0, f.inkRecastWindow - dt);
+  for (let i = 0; i < 4; i++) f.cds[i] = Math.max(0, f.cds[i] - dt);
+
+  if (f.m1ComboReset > 0) {
+    f.m1ComboReset -= dt;
+    if (f.m1ComboReset <= 0) f.m1Step = 0;
+  }
+
+  if (f.bleedTimer > 0) {
+    f.bleedTimer -= dt;
+    f.bleedTick += dt;
+    if (f.bleedTick >= 0.75) {
+      f.bleedTick = 0;
+      f.hp = Math.max(1, f.hp - 4);
+      spawnParticles(f.pos, 0x991b1b, 3, 2);
+    }
+  }
+
+  let moving = false;
+  if (f.isLocal && f.stunTimer <= 0 && f.grabbedTimer <= 0) {
+    const fwd = new THREE.Vector3(-Math.sin(gameState.camYaw), 0, -Math.cos(gameState.camYaw));
+    const right = new THREE.Vector3(Math.cos(gameState.camYaw), 0, -Math.sin(gameState.camYaw));
+    const move = new THREE.Vector3();
+
+    if (keys['w']) move.add(fwd);
+    if (keys['s']) move.sub(fwd);
+    if (keys['d']) move.add(right);
+    if (keys['a']) move.sub(right);
+    if (Math.abs(mobInput.joyX) > 0.12 || Math.abs(mobInput.joyY) > 0.12) {
+      move.addScaledVector(fwd, -mobInput.joyY);
+      move.addScaledVector(right, mobInput.joyX);
+    }
+
+    if (move.lengthSq() > 0.01) {
+      move.normalize();
+      moving = true;
+      const spd = getMoveSpeed(f);
+      f.pos.x += move.x * spd * dt;
+      f.pos.z += move.z * spd * dt;
+      if (!gameState.shiftLock) f.yaw = Math.atan2(move.x, move.z);
+    }
+    if (keys[' '] && f.pos.y <= 0.01) f.vel.y = 11.5;
+
+    // ShiftLock or Blocking forces character to face camera forward!
+    if (gameState.shiftLock || f.blocking) {
+      f.yaw = gameState.camYaw + Math.PI;
+    }
+  }
+
+  if (f.dashTimer > 0) {
+    f.dashTimer -= dt;
+    f.pos.addScaledVector(f.dashDir, 34 * dt);
+    moving = true;
+  }
+
+  if (f.grabbedTimer <= 0) {
+    f.pos.x += f.vel.x * dt; f.pos.z += f.vel.z * dt;
+    f.vel.x *= Math.pow(0.01, dt); f.vel.z *= Math.pow(0.01, dt);
+    f.pos.y += f.vel.y * dt;
+    if (f.pos.y > 0) f.vel.y -= 28 * dt;
+    if (f.pos.y <= 0) { f.pos.y = 0; f.vel.y = 0; }
+  }
+
+  // Arena Circular Clamp + Box/Circle Obstacle Collision
+  const rad = Math.hypot(f.pos.x, f.pos.z);
+  const maxR = ARENA_RADIUS - f.cfg.hurtRadius;
+  if (rad > maxR) { f.pos.x = (f.pos.x / rad) * maxR; f.pos.z = (f.pos.z / rad) * maxR; }
+
+  const hr = f.cfg.hurtRadius;
+  for (const ob of obstacles) {
+    if (ob.type === 'circle') {
+      const dx = f.pos.x - ob.x, dz = f.pos.z - ob.z;
+      const d = Math.hypot(dx, dz), minD = ob.r + hr;
+      if (d < minD && d > 0.001) { f.pos.x = ob.x + (dx / d) * minD; f.pos.z = ob.z + (dz / d) * minD; }
+    } else if (ob.type === 'box') {
+      const cx = Math.max(ob.minX, Math.min(f.pos.x, ob.maxX));
+      const cz = Math.max(ob.minZ, Math.min(f.pos.z, ob.maxZ));
+      const dx = f.pos.x - cx, dz = f.pos.z - cz;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < hr * hr && distSq > 0.00001) {
+        const dist = Math.sqrt(distSq);
+        f.pos.x = cx + (dx / dist) * hr;
+        f.pos.z = cz + (dz / dist) * hr;
+      }
+    }
+  }
+
+  // Ink Mark Tether Line
+  if (f.inkMarkTimer > 0 && other) {
+    if (!f.inkLineMesh) {
+      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      f.inkLineMesh = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x6366f1 }));
+      scene.add(f.inkLineMesh);
+    }
+    const pts = f.inkLineMesh.geometry.attributes.position;
+    pts.setXYZ(0, f.pos.x, 1.5, f.pos.z); pts.setXYZ(1, other.pos.x, 2.2, other.pos.z);
+    pts.needsUpdate = true; f.inkLineMesh.visible = true;
+  } else if (f.inkLineMesh) {
+    f.inkLineMesh.visible = false;
+  }
+
+  // Base Rig Animation
+  const rig = f.rig;
+  rig.root.position.copy(f.pos);
+  rig.root.rotation.y = f.yaw;
+  rig.armLPivot.rotation.set(0, 0, 0); rig.armRPivot.rotation.set(0, 0, 0);
+  rig.legLPivot.rotation.set(0, 0, 0); rig.legRPivot.rotation.set(0, 0, 0);
+  rig.bodyPivot.rotation.set(0, 0, 0);
+
+  if (f.grabbedTimer > 0) {
+    rig.bodyPivot.rotation.x = 0.35;
+    rig.headPivot.rotation.y = Math.sin(timeNow * 45) * 0.35;
+  } else if (f.blocking) {
+    rig.armLPivot.rotation.x = -1.25; rig.armRPivot.rotation.x = -1.25;
+    rig.armLPivot.rotation.z = -0.45; rig.armRPivot.rotation.z = 0.45;
+  } else if (f.animTimer > 0) {
+    const p = 1 - f.animTimer / 0.35;
+    if (f.animAction.startsWith('m1_')) {
+      const step = Number(f.animAction.split('_')[1]);
+      if (step % 2 === 1) { rig.armRPivot.rotation.x = -1.8 + p * 2.5; rig.bodyPivot.rotation.y = -0.5 + p * 1.0; }
+      else { rig.armRPivot.rotation.x = -1.4; rig.armRPivot.rotation.z = -0.9 + p * 1.8; rig.bodyPivot.rotation.y = 0.5 - p * 1.0; }
+    } else if (f.animAction === 'spin') {
+      rig.bodyPivot.rotation.y = p * Math.PI * 4; rig.armRPivot.rotation.z = 1.4;
+    } else if (f.animAction === 'shotgun') {
+      rig.armRPivot.rotation.x = -1.55; rig.armLPivot.rotation.x = -1.35;
+    } else if (f.animAction === 'phone') {
+      rig.armLPivot.rotation.x = -2.2; rig.armLPivot.rotation.z = -0.5;
+    } else if (f.animAction === 'stomp') {
+      rig.bodyPivot.position.y = (rig.legH || 1.35) + Math.sin(p * Math.PI) * 1.6;
+      rig.armLPivot.rotation.x = -2.5; rig.armRPivot.rotation.x = -2.5;
+    } else if (f.animAction === 'scream') {
+      rig.headPivot.rotation.x = -0.65; rig.armLPivot.rotation.z = -0.9; rig.armRPivot.rotation.z = 0.9;
+    } else if (f.animAction === 'grab' || f.animAction === 'lunge') {
+      rig.bodyPivot.rotation.x = 0.45; rig.armLPivot.rotation.x = -1.5; rig.armRPivot.rotation.x = -1.5;
+    }
+  } else if (moving || f.vel.lengthSq() > 1.5) {
+    const sw = Math.sin(timeNow * 12) * 0.75;
+    rig.legLPivot.rotation.x = sw; rig.legRPivot.rotation.x = -sw;
+    rig.armLPivot.rotation.x = -sw * 0.7; rig.armRPivot.rotation.x = sw * 0.7;
+  }
+
+  f.cfg.onUpdate?.(f, other, dt, timeNow, TUI_API);
+}
+
+function updateBotAI(bot, target, dt) {
+  if (!bot || !target || bot.stunTimer > 0 || bot.grabbedTimer > 0) return;
+  bot.aiCooldown = Math.max(0, bot.aiCooldown - dt);
+  const toTarget = target.pos.clone().sub(bot.pos); toTarget.y = 0;
+  const dist = toTarget.length();
+  bot.yaw = Math.atan2(toTarget.x, toTarget.z);
+
+  if (dist < 6.0 && target.animTimer > 0.05 && Math.random() < 0.06 && !bot.blocking) {
+    startBlock(bot, true);
+    setTimeout(() => startBlock(bot, false), 420);
+  }
+  if (bot.blocking) return;
+
+  if (bot.aiCooldown <= 0 && bot.cfg.updateAI) {
+    const used = bot.cfg.updateAI(bot, target, dist, dt, TUI_API);
+    if (used) return;
+  }
+
+  const engageDist = bot.cfg.m1Range * 0.85;
+  if (dist > engageDist) {
+    const dir = toTarget.normalize();
+    const spd = getMoveSpeed(bot);
+    bot.pos.x += dir.x * spd * dt;
+    bot.pos.z += dir.z * spd * dt;
+    if (dist > 16 && bot.dashCd <= 0 && Math.random() < 0.02) {
+      bot.dashCd = 2.6; bot.dashTimer = 0.22; bot.dashDir.copy(dir);
+    }
+  } else {
+    tryM1(bot, target);
+    if (Math.random() < 0.02) bot.aiStrafeDir *= -1;
+    const strafe = new THREE.Vector3(-toTarget.z, 0, toTarget.x).normalize();
+    bot.pos.addScaledVector(strafe, bot.aiStrafeDir * getMoveSpeed(bot) * 0.45 * dt);
+  }
+}
+
+function updateProjectilesAndVFX(dt) {
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const pr = projectiles[i];
+    pr.age += dt;
+    pr.mesh.position.addScaledVector(pr.vel, dt);
+    if (!pr.hit && pr.target && pr.mesh.position.distanceTo(pr.target.pos.clone().setY(1.0)) <= pr.radius + pr.target.cfg.hurtRadius) {
+      pr.hit = true;
+      pr.onHit?.(pr, TUI_API);
+    }
+    if (pr.age >= pr.maxAge || pr.hit) {
+      scene.remove(pr.mesh);
+      projectiles.splice(i, 1);
+    }
+  }
+
+  for (let i = vfxList.length - 1; i >= 0; i--) {
+    const v = vfxList[i];
+    v.age += dt;
+    const t = Math.min(1, v.age / v.dur);
+    if (v.type === 'ring') {
+      v.mesh.scale.setScalar((v.startR + (v.endR - v.startR) * t) / v.startR);
+      v.mesh.material.opacity = 0.85 * (1 - t);
+    } else if (v.type === 'fade') {
+      v.mesh.material.opacity = 0.9 * (1 - t);
+    } else if (v.type === 'particle') {
+      v.mesh.position.x += v.vx * dt; v.mesh.position.y += v.vy * dt; v.mesh.position.z += v.vz * dt;
+      v.vy -= 14 * dt; v.mesh.material.opacity = 1 - t;
+    } else if (v.type === 'hand') {
+      v.mesh.position.y = Math.sin(t * Math.PI) * 0.5;
+    }
+    if (v.age >= v.dur) { scene.remove(v.mesh); vfxList.splice(i, 1); }
+  }
+}
+
+/* ============================================================
+   15. P2P MESSAGE HANDLER
+   ============================================================ */
+function handleNetMessage(msg) {
+  if (msg.type === 'LOBBY_PICK') {
+    oppChar = msg.charId;
+    const name = window.CHAR_REGISTRY[oppChar]?.name || oppChar;
+    document.getElementById('opp-pick-label').textContent = 'Đối thủ chọn: ' + name;
+  } else if (msg.type === 'GUEST_READY') {
+    oppChar = msg.charId; remoteReady = true;
+    const name = window.CHAR_REGISTRY[oppChar]?.name || oppChar;
+    document.getElementById('opp-pick-label').textContent = `Đối thủ (${name}) ĐÃ SẴN SÀNG!`;
+  } else if (msg.type === 'START_MATCH') {
+    selectedChar = msg.guestChar; oppChar = msg.hostChar;
+    beginMatch('pvp');
+  } else if (msg.type === 'REMATCH_REQ') {
+    beginMatch('pvp');
+  } else if (msg.type === 'STATE' && gameState.p2) {
+    const p2 = gameState.p2;
+    p2.pos.fromArray(msg.pos); p2.yaw = msg.yaw;
+    p2.blocking = msg.blocking; p2.animAction = msg.animAction; p2.animTimer = msg.animTimer;
+    p2.hp = msg.hp; p2.maxHp = msg.maxHp; p2.phase2 = msg.phase2;
+  } else if (msg.type === 'HIT_EVENT' && gameState.p1 && gameState.p2) {
+    applyHit(gameState.p2, gameState.p1, msg.dmg, {
+      bleed: msg.bleed, slow: msg.slow, slowFactor: msg.slowFactor,
+      stun: msg.stun, kb: msg.kb, ignoreBlock: msg.ignoreBlock
+    }, msg.label);
+    if (msg.inkMark) { gameState.p1.inkMarkTimer = 6.0; gameState.p2.inkRecastWindow = 5.0; }
+  } else if (msg.type === 'CHAR_EVENT' && gameState.p2) {
+    gameState.p2.cfg.onNetEvent?.(gameState.p2, gameState.p1, msg.payload, TUI_API);
+  }
+}
+
+/* ============================================================
+   16. HUD UPDATE & MAIN RENDER LOOP
+   ============================================================ */
+function updateHUD() {
+  const p1 = gameState.p1, p2 = gameState.p2;
+  if (!p1 || !p2) return;
+
+  document.getElementById('hud-p1-name').textContent = `BẠN: ${p1.cfg.name}` + (p1.phase2 ? ' [P2]' : '');
+  document.getElementById('hud-p1-hp-text').textContent = `${Math.ceil(p1.hp)} / ${p1.maxHp}`;
+  const b1 = document.getElementById('hud-p1-bar');
+  b1.style.width = Math.max(0, (p1.hp / p1.maxHp) * 100) + '%';
+  b1.classList.toggle('phase2', p1.phase2);
+
+  document.getElementById('hud-p2-name').textContent = `ĐỐI THỦ: ${p2.cfg.name}` + (p2.phase2 ? ' [P2]' : '');
+  document.getElementById('hud-p2-hp-text').textContent = `${Math.ceil(p2.hp)} / ${p2.maxHp}`;
+  const b2 = document.getElementById('hud-p2-bar');
+  b2.style.width = Math.max(0, (p2.hp / p2.maxHp) * 100) + '%';
+  b2.classList.toggle('phase2', p2.phase2);
+
+  const badges = (f) => {
+    let h = '';
+    if (f.phase2) h += '<span class="badge p2">PHASE 2</span>';
+    if (f.bleedTimer > 0) h += '<span class="badge bleed">BLEED</span>';
+    if (f.slowTimer > 0) h += `<span class="badge slow">SLOW ${Math.round(f.slowFactor*100)}%</span>`;
+    if (f.inkMarkTimer > 0) h += '<span class="badge ink">INK MARK</span>';
+    if (f.stunTimer > 0 || f.grabbedTimer > 0) h += '<span class="badge stun">KHỐNG CHẾ</span>';
+    return h;
+  };
+  document.getElementById('hud-p1-badges').innerHTML = badges(p1);
+  document.getElementById('hud-p2-badges').innerHTML = badges(p2);
+
+  const mins = String(Math.floor(gameState.timer / 60)).padStart(2, '0');
+  const secs = String(Math.floor(gameState.timer % 60)).padStart(2, '0');
+  document.getElementById('hud-timer').textContent = `${mins}:${secs}`;
+
+  const meterVal = p1.cfg.getMeterPercent ? p1.cfg.getMeterPercent(p1, p2) : Math.round(p1.meter);
+  const meterText = p1.cfg.getMeterLabel ? p1.cfg.getMeterLabel(p1, p2) : (meterVal + '%');
+  document.getElementById('hud-meter-val').textContent = meterText;
+  document.getElementById('hud-meter-bar').style.width = meterVal + '%';
+  document.getElementById('mob-meter-val').textContent = meterText;
+  document.getElementById('mob-meter-bar').style.width = meterVal + '%';
+
+  for (let i = 0; i < 4; i++) {
+    const slot = document.getElementById('slot-skill-' + i);
+    const cdEl = document.getElementById('slot-cd-' + i);
+    const nameEl = document.getElementById('slot-name-' + i);
+    const mobBtn = document.getElementById('mob-skill-' + i);
+    const mobCd = document.getElementById('mob-cd-' + i);
+
+    const isRecast = p1.cfg.canRecastSkill?.(p1, p2, i);
+    if (slot) {
+      slot.classList.toggle('recast', !!isRecast);
+      if (isRecast) {
+        nameEl.textContent = p1.cfg.getRecastName?.(i) || 'RECAST!';
+        cdEl.classList.add('hidden');
+      } else {
+        nameEl.textContent = p1.cfg.skills[i].name;
+        if (p1.cds[i] > 0) { cdEl.classList.remove('hidden'); cdEl.textContent = p1.cds[i].toFixed(1); slot.classList.remove('ready'); }
+        else { cdEl.classList.add('hidden'); slot.classList.add('ready'); }
+      }
+    }
+    if (mobBtn && mobCd) {
+      mobBtn.classList.toggle('recast', !!isRecast);
+      if (!isRecast && p1.cds[i] > 0) { mobCd.classList.remove('hidden'); mobCd.textContent = Math.ceil(p1.cds[i]); }
+      else { mobCd.classList.add('hidden'); }
+    }
+  }
+  document.getElementById('hud-m1-combo').textContent = `M1: ${p1.m1Step}/4`;
+}
+
+let lastTime = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  const timeSec = now / 1000;
+
+  // Flickering streetlamps
+  for (const fl of flickerLights) {
+    const n = Math.sin(timeSec * 17 + fl.phase) * Math.cos(timeSec * 7.3 + fl.phase);
+    fl.light.intensity = n > 0.72 ? fl.base * 0.25 : fl.base;
+  }
+
+  if (gameState.running) {
+    if (gameState.cutsceneActive) {
+      updateCutscene(dt);
+    } else {
+      gameState.timer = Math.max(0, gameState.timer - dt);
+      if (gameState.timer <= 0) {
+        const p1Pct = gameState.p1.hp / gameState.p1.maxHp;
+        const p2Pct = gameState.p2.hp / gameState.p2.maxHp;
+        endMatch(p1Pct >= p2Pct, 'Hết giờ! Phân thắng bại theo % HP còn lại.');
+      }
+
+      updateFighter(gameState.p1, gameState.p2, dt, timeSec);
+      if (gameState.mode === 'bot') {
+        updateBotAI(gameState.p2, gameState.p1, dt);
+        updateFighter(gameState.p2, gameState.p1, dt, timeSec);
+      } else {
+        updateFighter(gameState.p2, gameState.p1, dt, timeSec);
+        gameState.netAccum += dt;
+        if (gameState.netAccum >= 0.033 && conn?.open) {
+          gameState.netAccum = 0;
+          const p = gameState.p1;
+          conn.send({
+            type: 'STATE',
+            pos: p.pos.toArray(), yaw: p.yaw, blocking: p.blocking,
+            animAction: p.animAction, animTimer: p.animTimer,
+            hp: p.hp, maxHp: p.maxHp, phase2: p.phase2
+          });
+        }
+      }
+
+      updateProjectilesAndVFX(dt);
+      updateHUD();
+
+      // 3rd-Person Camera (+ Roblox ShiftLock Shoulder Offset)
+      const p1 = gameState.p1;
+      const isTall = p1.cfg.hurtRadius > 1.25;
+      const camDist = isTall ? 12.0 : (gameState.shiftLock ? 7.2 : 9.0);
+      const targetHeight = isTall ? 3.8 : 2.3;
+      const rightOffset = gameState.shiftLock ? 1.55 : 0;
+
+      const rx = Math.cos(gameState.camYaw) * rightOffset;
+      const rz = -Math.sin(gameState.camYaw) * rightOffset;
+
+      const lookTarget = new THREE.Vector3(p1.pos.x + rx, p1.pos.y + targetHeight, p1.pos.z + rz);
+      const cx = lookTarget.x + Math.sin(gameState.camYaw) * Math.cos(gameState.camPitch) * camDist;
+      const cy = lookTarget.y + Math.sin(gameState.camPitch) * camDist;
+      const cz = lookTarget.z + Math.cos(gameState.camYaw) * Math.cos(gameState.camPitch) * camDist;
+
+      camera.position.lerp(new THREE.Vector3(cx, Math.max(1.2, cy), cz), 0.3);
+      camera.lookAt(lookTarget);
+    }
+  } else {
+    const ang = timeSec * 0.16;
+    camera.position.set(Math.sin(ang) * 44, 16, Math.cos(ang) * 44);
+    camera.lookAt(0, 4, 0);
+  }
+
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+</script>
+
+<script src="happiness.js"></script>
+<script src="optimizer.js"></script>
+<script src="tallguy.js"></script>
+<script src="solargod.js"></script>
+<script src="map_and_vfx_fix.js"></script>
+<script src="errorgod.js"></script>
+<script src="venus.js"></script>
+<script src="headbanger.js"></script>
+<script src="bender.js"></script>
+<script src="mysteryman.js"></script>
+<script src="godeater.js"></script>
+<script src="artificialdivinity.js"></script>
+<script src="mout.js"></script>
+<script src="acidrefuge.js"></script>
+<script src="aurorawoods.js"></script>
+<script src="diverser.js"></script>
+<script src="intro_cutscene.js"></script>
+<script src="menu_compact.js"></script>
+<script src="themaw.js"></script>
+<script src="theroofs.js"></script>
+<script src="flat_heads_2d.js"></script>
+<script src="boilingstar.js"></script>
+<script src="eternalchorus.js"></script>
+<script src="bgm_player.js"></script>
+<script src="custom_combat_ui.js"></script>
+<script src="tiktok.js"></script>
+<script src="weepinggod.js"></script>
+
+</body>
+</html>
